@@ -31,6 +31,7 @@ export default function FooterCTA({
   body,
   actions = [{ label: "Book a Call", href: "/studio/#scheduleCall" }],
   note,
+  image = "/home/M.png",
 }: {
   /** Small uppercase line above the heading. */
   eyebrow?: string;
@@ -40,11 +41,13 @@ export default function FooterCTA({
   actions?: FooterCTAAction[];
   /** Small line under the buttons. */
   note?: string;
+  /** Background photograph; defaults to the Home page image. */
+  image?: string;
 }) {
   return (
     <section className="relative w-full aspect-[21/9] min-h-[420px] flex items-center justify-center">
       <Image
-        src="/home/M.png"
+        src={image}
         alt=""
         placeholder="blur"
         blurDataURL={blurDataURL}

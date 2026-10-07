@@ -1,20 +1,28 @@
 // src/app/services/[slug]/page.tsx
 //
-// The ONLY service route. One dynamic segment renders all fifteen services —
-// no per-service page file and no duplicated JSX anywhere.
+// The ONLY service route. One dynamic segment renders every service listed
+// in navigation.ts — no per-service page file and no duplicated JSX.
 //
-//   slug in navigation.ts + has content  -> full ServicePage
-//   slug in navigation.ts, no content    -> ServiceBanner "Coming Soon"
-//   slug in neither                      -> 404
+//   slug in navigation.ts + has content   -> ServicePage (new layout)
+//   slug in navigation.ts, no content     -> ServiceBanner "Coming Soon"
+//   slug not in navigation.ts             -> 404
+//
+// Folder layout:
+//   _components/  sections of the NEW shared service layout
+//   _content/     one copy file per service, grouped like the mega menu:
+//                 architecture-design, visualization-cgi, modeling-bim,
+//                 immersive-digital
+//
+// Renamed URLs redirect permanently from their old paths (next.config.ts).
 
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
-import { fetchServiceMedia, getLogos } from "@/lib/sanity";
+import { fetchServicePageMedia } from "@/lib/sanity";
 import { services } from "@/components/shared/nav/navigation";
-import { getServiceContent } from "../_content";
-import ServicePage from "../_components/ServicePage";
 import ServiceBanner from "../ServiceBanner";
+import ServicePage from "../_components/ServicePage";
+import { getServiceContent, getMediaSlug } from "../_content";
 
 /** navigation.ts is the source of truth for which service routes exist. */
 const NAV_SERVICES = services
@@ -63,15 +71,11 @@ export default async function Page({
 
   const content = getServiceContent(slug);
 
-  // Listed in the nav but not written yet — same banner as before.
+  // Listed in the nav, not yet built on the new layout.
   if (!content) {
     return <ServiceBanner lines={[navService.label.toUpperCase()]} />;
   }
 
-  const [media, logos] = await Promise.all([
-    fetchServiceMedia(slug),
-    getLogos(),
-  ]);
-
-  return <ServicePage content={content} media={media} logos={logos} />;
+  const media = await fetchServicePageMedia(getMediaSlug(slug));
+  return <ServicePage content={content} media={media} />;
 }

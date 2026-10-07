@@ -8,10 +8,11 @@ import gallery from './gallery'
 import logos from './logos'
 import feedbackVideo from './feedbackVideo'
 import serviceMedia from './serviceMedia'
+import caseStudy from './caseStudy'
 
 // REMOVED: visualizationPage -> replaced by serviceMedia
 // REMOVED: projectData       -> the /portfolio page it fed is deleted
 
 export const schema: { types: SchemaTypeDefinition[] } = {
-  types: [clientReview, teamMembers, mapData, gallery, logos, feedbackVideo, serviceMedia],
+  types: [clientReview, teamMembers, mapData, gallery, logos, feedbackVideo, serviceMedia, caseStudy],
 }

@@ -6,7 +6,8 @@
 //
 // Click or drag anywhere on the frame to move the divider; the handle is a
 // keyboard-operable slider (arrows, Shift+arrows, Home, End).
-// The caller sizes and rounds the frame through `className`.
+// The caller sizes and rounds the frame through `className`. Optional corner
+// tags label the two sides, e.g. "Clay" / "Final".
 
 "use client";
 
@@ -15,6 +16,9 @@ import { useCallback, useRef, useState } from "react";
 import { blurDataURL } from "@/constants";
 
 const DRAG_THRESHOLD = 4;
+
+const TAG =
+  "absolute bottom-3 md:bottom-4 z-10 rounded-full bg-black/60 px-3 py-1 text-xs text-white pointer-events-none";
 
 export interface CompareImage {
   src: string;
@@ -28,6 +32,8 @@ export default function CompareSlider({
   sizes,
   className = "",
   start = 25,
+  beforeTag,
+  afterTag,
 }: {
   before: CompareImage;
   after: CompareImage;
@@ -39,6 +45,10 @@ export default function CompareSlider({
   className?: string;
   /** Initial divider position, 0–100. */
   start?: number;
+  /** Small label in the bottom-left corner, over the before image. */
+  beforeTag?: string;
+  /** Small label in the bottom-right corner, over the after image. */
+  afterTag?: string;
 }) {
   const [position, setPosition] = useState(start);
   const [dragging, setDragging] = useState(false);
@@ -129,6 +139,13 @@ export default function CompareSlider({
           blurDataURL={blurDataURL}
         />
       </div>
+
+      {beforeTag && (
+        <span className={`${TAG} left-3 md:left-4`}>{beforeTag}</span>
+      )}
+      {afterTag && (
+        <span className={`${TAG} right-3 md:right-4`}>{afterTag}</span>
+      )}
 
       {/* DIVIDER */}
       <div

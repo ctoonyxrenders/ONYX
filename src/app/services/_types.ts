@@ -1,30 +1,31 @@
 // src/app/services/_types.ts
 //
-// The contract between service copy (in code) and service media (in Sanity).
-// Adding a service means writing one ServiceContent object — no component
-// changes, ever.
+// The copy contract for one service page on the new layout. Images come from
+// Sanity (ServicePageMedia in lib/sanity.ts); everything
+// here is copy. Sections are added one at a time as they are built.
 
-import type { ImageItem } from "@/lib/sanity";
-
-export interface FaqItem {
-  question: string;
-  answer: string;
+/** A short figure with a label under it, e.g. "48h" / "First draft". */
+export interface Stat {
+  value: string;
+  label: string;
 }
 
-/** One of the four How We Work steps. Text here; image from Sanity. */
-export interface ProcessStep {
+export interface CtaLink {
+  label: string;
+  href: string;
+}
+
+/** A bold title with a description: What You Receive and The Terms rows. */
+export interface TextItem {
   title: string;
   body: string;
 }
 
-/** A row in the scrollable panel of the About section. */
-export interface AboutEntry {
-  heading: string;
-  body: string;
-}
+/** A body paragraph, or a pull quote with a rule on its left. */
+export type ProseBlock = string | { quote: string };
 
 export interface ServiceContent {
-  /** Must match the slug in navigation.ts and the Sanity document. */
+  /** Must match the slug of the href in navigation.ts. */
   slug: string;
 
   meta: {
@@ -33,50 +34,103 @@ export interface ServiceContent {
   };
 
   hero: {
-    headingLead: string;
-    headingAccent: string;
-    headingTail: string;
+    /** e.g. "Visualization & CGI — Exterior". Shown uppercase. */
+    eyebrow: string;
+    /** Each entry renders on its own line. */
+    heading: string[];
     body: string;
-    ctaLabel: string;
-    ctaHref: string;
+    /** The strip under the divider. Any count; four fill the row. */
+    stats: Stat[];
   };
 
-  exploreHeading: string;
+  /** 01 — The brief. */
+  brief: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    /** Darker opening paragraph. */
+    lead: string;
+    blocks: ProseBlock[];
+  };
 
-  /** Label under the work grid. Always navigates to /gallery. */
-  viewMoreLabel: string;
+  /** 02 — What you receive. */
+  receive: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    /** Ruled rows; any count. */
+    items: TextItem[];
+  };
 
-  howWeWork: {
+  /** 03 — How it is made. The clay/final images come from Sanity. */
+  process: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    /** Optional paragraph between the heading and the slider. */
+    lead?: string;
+    /** Numbered ruled steps; any count. */
+    steps: TextItem[];
+  };
+
+  /** Brand band between How It Is Made and The Terms. */
+  inlineCta: {
+    text: string;
+    note: string;
+    action: CtaLink;
+  };
+
+  /** 04 — The terms. */
+  terms: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    /** Ruled rows; any count. */
+    items: TextItem[];
+  };
+
+  /** If you are not ready. Optional; when left out, the section is skipped
+   *  and the sections after it renumber. */
+  ready?: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    lead: string;
+    blocks: ProseBlock[];
+    /** Arrow list of reassurances. */
+    points: string[];
+    /** First is the solid button, the rest are outlined. */
+    actions: CtaLink[];
+  };
+
+  /** Proof: one case study. */
+  proof: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    lead: string;
+    blocks: ProseBlock[];
+    stats: Stat[];
+    link: CtaLink;
+  };
+
+  /** The Range: images and their titles come from Sanity. */
+  range: {
     heading: string;
-    body: string;
-    /** Exactly four — paired by index with media.processImages. */
-    steps: [ProcessStep, ProcessStep, ProcessStep, ProcessStep];
+    link: CtaLink;
   };
 
-  cta: {
-    heading: string;
-    primaryLabel: string;
-    primaryHref: string;
-    secondaryLabel?: string;
-    secondaryHref?: string;
+  /** Questions. */
+  questions: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    faqs: { question: string; answer: string }[];
+    /** Chips linking to the Who We Help pages. */
+    audiences: CtaLink[];
+    /** "Often combined with" services, by slug from navigation.ts. */
+    related: string[];
   };
 
-  faqs: FaqItem[];
-
-  about: {
-    heading: string;
-    body: string;
-    ctaLabel?: string;
-    ctaHref?: string;
-    panelTitle: string;
-    entries: AboutEntry[];
+  /** Closing band above the footer (the site-wide FooterCTA). */
+  closingCta: {
+    /** Each entry renders on its own line. */
+    heading: string[];
+    /** First is the solid white button, the rest are outlines. */
+    actions: CtaLink[];
+    note: string;
   };
-}
-
-/** Images and video for one service page. Media only — never copy. */
-export interface ServiceMedia {
-  slider: ImageItem[];
-  grid: ImageItem[];
-  processVideo: string | null;
-  processImages: ImageItem[];
 }

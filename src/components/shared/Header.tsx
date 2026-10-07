@@ -8,6 +8,7 @@ import MobileMenu from "./nav/MobileMenu";
 import ServicesMegaMenu from "./nav/ServicesMegaMenu";
 import CardsMenu from "./nav/CardsMenu";
 import { navItems } from "./nav/navigation";
+import { SERVICE_PAGE_SLUGS } from "@/app/services/_content/slugs";
 
 const SCROLL_THRESHOLD = 30;
 
@@ -34,7 +35,12 @@ export default function Header() {
   // Pages whose first section is a dark full-bleed hero under the header.
   // While the header is transparent there, its text turns white; everywhere
   // else the transparent header sits on a light page and stays black.
-  const overDarkHero = pathname === "/" || pathname.startsWith("/who-we-help/");
+  // Services count only once built on the new layout; the rest still show
+  // the light Coming Soon banner.
+  const overDarkHero =
+    pathname === "/" ||
+    pathname.startsWith("/who-we-help/") ||
+    SERVICE_PAGE_SLUGS.some((slug) => pathname.startsWith(`/services/${slug}`));
   const light = overDarkHero && !solid;
   const hover = light ? "hover:text-white/70" : "hover:text-brand";
 

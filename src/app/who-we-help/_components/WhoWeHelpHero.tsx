@@ -10,7 +10,7 @@ import Link from "next/link";
 import { blurDataURL } from "@/constants";
 import { HEADING, BODY, SMALL } from "@/components/shared/typography";
 import type { WhoWeHelpContent } from "../_types";
-import Lines from "./Lines";
+import Lines from "@/components/shared/Lines";
 
 export default function WhoWeHelpHero({
   hero,

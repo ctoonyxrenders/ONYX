@@ -8,7 +8,7 @@ import FAQ from "@/components/home/FAQ";
 import { HEADING } from "@/components/shared/typography";
 import type { WhoWeHelpContent } from "../_types";
 import SectionLabel from "./SectionLabel";
-import Lines from "./Lines";
+import Lines from "@/components/shared/Lines";
 
 export default function FaqSection({
   faqs,

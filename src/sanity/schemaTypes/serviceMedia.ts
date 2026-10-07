@@ -1,9 +1,9 @@
 // src/sanity/schemaTypes/serviceMedia.ts
 //
-// Media only. All copy, FAQs, headings and CTA labels live in
-// src/app/services/_content — by design.
+// Media only: images, no text. All copy, FAQs, headings and CTA labels live
+// in src/app/services/_content — by design.
 //
-// Replaces visualizationPage. One document per service.
+// One document per service.
 
 import { Rule } from "sanity";
 
@@ -23,48 +23,70 @@ export default {
       name: "slug",
       title: "Service Slug",
       description:
-        'Must match the route exactly, e.g. "exterior-3d-renderings" for /services/exterior-3d-renderings.',
+        'Must match the route exactly, e.g. "interior-visualization" for /services/interior-visualization.',
       type: "slug",
       options: { source: "title", maxLength: 96 },
       validation: (Rule: Rule) => Rule.required(),
     },
+
+    // ── Service page ────────────────────────────────────────────
     {
-      name: "slider",
-      title: "Slider Images",
+      name: "heroImages",
+      title: "Hero Images",
       description:
-        "Explore Our Work slider. Displayed at a fixed 16:9 — upload 16:9 crops or expect edges to be trimmed. Drag to reorder.",
+        "Full-screen background behind the page title. Up to five; with more than one they crossfade every few seconds, in this order. Landscape, 2560px wide or more.",
       type: "array",
       of: [{ type: "image", options: { hotspot: true } }],
-      validation: (Rule: Rule) =>
-        Rule.required().min(2).error("Add at least two slider images"),
+      validation: (Rule: Rule) => Rule.max(5).error("At most five"),
     },
     {
-      name: "grid",
-      title: "Work Grid Images",
+      name: "feature",
+      title: "Feature Image",
+      description: "Full-screen image after The Brief. Landscape, 2560 × 1440 px or larger.",
+      type: "object",
+      fields: [{ name: "image", title: "Image", type: "image", options: { hotspot: true } }],
+    },
+    {
+      name: "strip",
+      title: "Three-Image Strip",
+      description: "Three images side by side after What You Receive. Portrait 3:4, 1200 × 1600 px.",
+      type: "object",
+      fields: [
+        {
+          name: "images",
+          title: "Images",
+          description: "Exactly three, left to right.",
+          type: "array",
+          of: [{ type: "image", options: { hotspot: true } }],
+          validation: (Rule: Rule) => Rule.length(3).error("Exactly three images"),
+        },
+      ],
+    },
+    {
+      name: "comparison",
+      title: "Clay / Final Comparison",
+      description: "The drag-to-compare slider in How It Is Made. Same camera for both.",
+      type: "object",
+      fields: [
+        { name: "clay", title: "Clay image", type: "image", options: { hotspot: true } },
+        { name: "final", title: "Final image", type: "image", options: { hotspot: true } },
+      ],
+    },
+    {
+      name: "ctaImage",
+      title: "Closing CTA Image",
       description:
-        "Preview of selected work. Masonry keeps each image's own proportions — mixed ratios look best. Maximum nine.",
+        "Background behind the closing band above the footer (Request a Proposal / Book a Call). Landscape, 2560 × 1100 px or larger. A dark overlay is added automatically. Leave empty to use the Home page image.",
+      type: "image",
+      options: { hotspot: true },
+    },
+    {
+      name: "range",
+      title: "The Range",
+      description: "Up to six project images across project types, shown as a scrolling marquee. 4:3, 1600 × 1200 px.",
       type: "array",
       of: [{ type: "image", options: { hotspot: true } }],
-      validation: (Rule: Rule) =>
-        Rule.required().min(1).max(9).error("Between one and nine images"),
-    },
-    {
-      name: "processVideo",
-      title: "How We Work Video",
-      description:
-        "Direct .mp4/.webm link, or a YouTube/Vimeo URL. Rendered at 16:9.",
-      type: "url",
-      validation: (Rule: Rule) => Rule.uri({ allowRelative: true }),
-    },
-    {
-      name: "processImages",
-      title: "How We Work Images",
-      description:
-        "Exactly four, in the same order as the four steps in _content. Displayed at 4:3.",
-      type: "array",
-      of: [{ type: "image", options: { hotspot: true } }],
-      validation: (Rule: Rule) =>
-        Rule.required().length(4).error("Exactly four images are required"),
+      validation: (Rule: Rule) => Rule.max(6).error("At most six"),
     },
   ],
   preview: {

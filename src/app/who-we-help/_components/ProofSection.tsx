@@ -11,7 +11,7 @@ import { HEADING, BODY, SMALL } from "@/components/shared/typography";
 import { BUTTON_WHITE } from "@/components/shared/buttonStyles";
 import type { WhoWeHelpContent } from "../_types";
 import SectionLabel from "./SectionLabel";
-import Lines from "./Lines";
+import Lines from "@/components/shared/Lines";
 
 export default function ProofSection({
   proof,

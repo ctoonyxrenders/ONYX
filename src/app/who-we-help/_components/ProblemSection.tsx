@@ -9,7 +9,7 @@ import { HEADING } from "@/components/shared/typography";
 import type { WhoWeHelpContent } from "../_types";
 import SectionLabel from "./SectionLabel";
 import NumberedList from "./NumberedList";
-import Lines from "./Lines";
+import Lines from "@/components/shared/Lines";
 
 export default function ProblemSection({
   problem,

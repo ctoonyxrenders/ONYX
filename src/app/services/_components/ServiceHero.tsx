@@ -1,39 +1,53 @@
 // src/app/services/_components/ServiceHero.tsx
-import Link from "next/link";
+//
+// Full-viewport image hero, pulled up behind the transparent site header (as
+// on Home and Who We Help) with matching padding so the text stays clear of
+// it. Copy sits bottom-left; a divider and the stats strip close the frame.
+// The background crossfades between up to five images (HeroSlideshow).
+
+import { HEADING, BODY, SMALL } from "@/components/shared/typography";
+import Lines from "@/components/shared/Lines";
+import type { ImageItem } from "@/lib/sanity";
 import type { ServiceContent } from "../_types";
+import StatsRow from "./StatsRow";
+import HeroSlideshow from "./HeroSlideshow";
 
 export default function ServiceHero({
   hero,
-  exploreHeading,
+  images,
 }: {
   hero: ServiceContent["hero"];
-  exploreHeading: string;
+  images: ImageItem[];
 }) {
   return (
-    <>
-      <section className="section">
-        <div className="max-w-5xl">
-          <h1 className="heading">
-            {hero.headingLead}{" "}
-            <span className="text-[#114046]">{hero.headingAccent}</span>
-            {hero.headingTail}
-          </h1>
+    <section className="relative isolate flex min-h-[100svh] -mt-[var(--header-h)] pt-[var(--header-h)] items-end overflow-hidden">
+      <HeroSlideshow images={images} />
 
-          <p className="text-small text-[#7D7D7D] mt-6 max-w-3xl">
-            {hero.body}
+      {/* Flat tint plus a bottom-up gradient behind the copy and stats. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-black/40 bg-gradient-to-t from-black/70 via-black/20 to-transparent"
+      />
+
+      <div className="section w-full text-white">
+        <div className="max-w-xl xl:max-w-2xl">
+          <p className={`${SMALL} uppercase tracking-[0.25em] text-white/70`}>
+            {hero.eyebrow}
           </p>
 
-          <Link href={hero.ctaHref}>
-            <button className="bg-[#114046] text-white mt-10 md:mt-16 btn-pill btn-theme hover:bg-[#0e3035]">
-              {hero.ctaLabel}
-            </button>
-          </Link>
-        </div>
-      </section>
+          <h1 className={`${HEADING} mt-4 md:mt-6 leading-tight`}>
+            <Lines lines={hero.heading} />
+          </h1>
 
-      <section className="px-[var(--gutter)] pt-[var(--section-y)] pb-6 md:pb-10">
-        <h2 className="sub-heading">{exploreHeading}</h2>
-      </section>
-    </>
+          <p className={`${BODY} mt-6 text-white/85 text-justify`}>{hero.body}</p>
+        </div>
+
+        <StatsRow
+          stats={hero.stats}
+          light
+          className="mt-10 md:mt-14 pt-6 md:pt-8 border-t border-white/20"
+        />
+      </div>
+    </section>
   );
 }

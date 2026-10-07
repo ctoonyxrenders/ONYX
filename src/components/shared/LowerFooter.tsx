@@ -14,7 +14,7 @@ const MAPS_URL =
 
 const studioLinks = [
   { label: "Home", href: "/" },
-  { label: "Services", href: "/services/exterior-3d-renderings" },
+  { label: "Services", href: "/services/exterior-visualization" },
   { label: "Gallery", href: "/gallery" },
   { label: "About Us", href: "/studio" },
   { label: "Career", href: "/career" },

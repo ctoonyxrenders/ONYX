@@ -1,4 +1,4 @@
-// src/app/who-we-help/_components/Lines.tsx
+// src/components/shared/Lines.tsx
 //
 // Renders each entry on its own line. Used inside headings, so the line
 // breaks are decided in content, not in markup.
