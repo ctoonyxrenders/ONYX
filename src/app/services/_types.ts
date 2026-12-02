@@ -4,11 +4,8 @@
 // Sanity (ServicePageMedia in lib/sanity.ts); everything
 // here is copy. Sections are added one at a time as they are built.
 
-/** A short figure with a label under it, e.g. "48h" / "First draft". */
-export interface Stat {
-  value: string;
-  label: string;
-}
+import type { Stat } from "@/components/shared/StatsRow";
+export type { Stat };
 
 export interface CtaLink {
   label: string;

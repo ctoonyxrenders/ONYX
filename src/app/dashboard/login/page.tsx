@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { connect } from "react-redux";
 import LoginForm from "@/components/dashboard/Login";
@@ -14,11 +15,6 @@ const LoginPage = () => {
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
   const role: "admin" | "client" = roleParam === "admin" ? "admin" : "client";
-
-  const handleForgetPassword = () => {
-    // Add forgot password logic here
-    console.log("Forgot password clicked");
-  };
 
   return (
     <div className="min-h-screen bg-[#bac3c833] flex items-center justify-center p-4 poppins">
@@ -43,6 +39,7 @@ const LoginPage = () => {
                 alt="Onyx Render"
                 width={80}
                 height={80}
+                priority
               />
             </div>
 
@@ -59,6 +56,14 @@ const LoginPage = () => {
           <LoginForm
             role={role}
           />
+          {role === "client" && (
+            <p className="mt-2 mb-0 text-center text-sm text-gray-600">
+              New to Onyx Renders?{" "}
+              <Link href="/dashboard/start/" className="font-medium text-[#114046] underline">
+                Create an account to start a conversation
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

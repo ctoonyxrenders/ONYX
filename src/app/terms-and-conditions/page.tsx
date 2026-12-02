@@ -235,7 +235,7 @@ export default function TermsAndConditions() {
 
         <div className="mt-8 pt-6 border-t border-gray-200 text-center text-gray-600 text-sm">
           <p>For inquiries regarding these Terms and Conditions, please contact Onyx Renders LLC at:</p>
-          <Link href='mailto:info@onyxrenders.com' className="mt-1 font-bold">info@onyxrenders.com</Link>
+          <Link href='mailto:inquiries@onyxrenders.com' className="mt-1 font-bold">inquiries@onyxrenders.com</Link>
         </div>
       </div>
     </div>

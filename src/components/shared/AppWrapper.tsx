@@ -8,12 +8,14 @@ export default function AppWrapper({ children }: { children: React.ReactNode }) 
     const pathname = usePathname();
     const isDashboard = pathname.startsWith("/dashboard");
     const isHomePage = pathname === "/";
+    // The proposal survey is a full-screen page with its own top bar.
+    const isStandalone = isDashboard || pathname.startsWith("/request-a-proposal");
 
     return (
         <>
-            {!isDashboard && <PageTransition />}
-            {!isDashboard && <Header />}
-            {!isDashboard && <ScrollToTop />}
+            {!isStandalone && <PageTransition />}
+            {!isStandalone && <Header />}
+            {!isStandalone && <ScrollToTop />}
 
             {/*
               The header is fixed, so it no longer occupies flow. Home keeps its
@@ -23,13 +25,13 @@ export default function AppWrapper({ children }: { children: React.ReactNode }) 
               (see globals.css).
             */}
             <main
-                data-fluid-root={isDashboard ? undefined : ""}
-                className={`flex-grow ${!isDashboard && !isHomePage ? "pt-[var(--header-h)]" : ""}`}
+                data-fluid-root={isStandalone ? undefined : ""}
+                className={`flex-grow ${!isStandalone && !isHomePage ? "pt-[var(--header-h)]" : ""}`}
             >
                 {children}
             </main>
 
-            {!isDashboard && <LowerFooter />}
+            {!isStandalone && <LowerFooter />}
         </>
     );
 }

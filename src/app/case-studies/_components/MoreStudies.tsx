@@ -6,7 +6,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { blurDataURL } from "@/constants";
-import { SMALL } from "@/components/shared/typography";
+import { LABEL } from "@/components/shared/typography";
 import type { CaseStudyCard } from "@/lib/sanity";
 
 export default function MoreStudies({
@@ -16,13 +16,13 @@ export default function MoreStudies({
   studies: CaseStudyCard[];
   current: string;
 }) {
-  const others = studies.filter((study) => study.slug !== current);
-  if (!others.length) return null;
-
-  // Start from the study after this one, so "next" follows the listing order.
+  // Rotate the list to start after this study, so "next" follows the
+  // listing order and wraps round at the end.
   const index = studies.findIndex((study) => study.slug === current);
-  const after = studies.slice(index + 1).concat(studies.slice(0, Math.max(index, 0)));
-  const picks = (index === -1 ? others : after).slice(0, 2);
+  const picks = [...studies.slice(index + 1), ...studies.slice(0, index + 1)]
+    .filter((study) => study.slug !== current)
+    .slice(0, 2);
+  if (!picks.length) return null;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-6 lg:gap-8">
@@ -41,7 +41,7 @@ export default function MoreStudies({
               />
             )}
           </div>
-          <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary mt-4 md:mt-5`}>
+          <p className={`${LABEL} mt-4 md:mt-5`}>
             {position === 0 ? "Next case study" : "Also"}
           </p>
           <p className="text-lg md:text-xl font-light leading-snug mt-2 group-hover:text-brand transition-colors">

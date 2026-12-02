@@ -1,7 +1,10 @@
 "use client";
+import { emailRules } from "@/lib/emailRules";
+import { errorSummary } from "@/lib/safeLog";
 
 import React, { useEffect, useState } from "react";
 import {
+  App,
   Table,
   Input,
   Button,
@@ -15,10 +18,11 @@ import {
   Checkbox,
   Spin,
   InputNumber,
-  message,
+  Alert,
 } from "antd";
 import { MoreOutlined, SendOutlined, LoadingOutlined, DeleteOutlined } from "@ant-design/icons";
 import toast from "react-hot-toast";
+import { inviteDaysProblem } from "@/lib/inviteRules";
 import type { ColumnsType } from "antd/es/table";
 import type { MenuProps } from "antd";
 import { Invite } from "@/types/api";
@@ -26,6 +30,7 @@ import { getInvites, inviteClientApi, deleteInvite } from "@/app/api/backend/adm
 import { motion, AnimatePresence } from "framer-motion";
 
 const InvitePage = () => {
+  const { message } = App.useApp(); // themed messages (static message.* can't read context)
   const [list, setList] = useState<Invite[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [inviteClientLoading, setInviteClientLoading] = useState<boolean>(false);
@@ -40,6 +45,7 @@ const InvitePage = () => {
   });
   const [isDeletingInvite, setIsDeletingInvite] = useState<boolean>(false);
   const [formInvite] = Form.useForm();
+  const [inviteError, setInviteError] = useState<string | null>(null); // shown inside the modal
 
   // Fetch invites function - separated for reusability
   const fetchInvites = async () => {
@@ -54,7 +60,7 @@ const InvitePage = () => {
         toast.error(res?.message || "Failed to load invites.");
       }
     } catch (error) {
-      console.error("Failed to load invites:", error);
+      console.error("Failed to load invites:", errorSummary(error));
       setList([]);
       toast.error("Network error occurred while fetching invites");
     } finally {
@@ -93,6 +99,7 @@ const InvitePage = () => {
   const closeModal = () => {
     setInviteClientModalVisible(false);
     setSelectedInvite(null);
+    setInviteError(null);
     formInvite.resetFields();
     // Reset loading state when closing modal
     setInviteClientLoading(false);
@@ -125,7 +132,7 @@ const InvitePage = () => {
         toast.error(res.message || "Failed to delete invite");
       }
     } catch (error) {
-      console.error("Error deleting invite:", error);
+      console.error("Error deleting invite:", errorSummary(error));
       toast.error("Failed to delete invite");
     } finally {
       setIsDeletingInvite(false);
@@ -143,9 +150,8 @@ const InvitePage = () => {
         day: values.days,
       };
 
-      console.log("RESEND VALUES", values);
-
-      const res = await inviteClientApi(payload);
+      setInviteError(null);
+      const res = await inviteClientApi(payload, { showToast: false });
 
       if (res.success) {
         // Show success message
@@ -159,10 +165,11 @@ const InvitePage = () => {
 
         toast.success("Invite resent and list refreshed!");
       } else {
-        toast.error(res.message || "Failed to resend invite");
+        // the modal stays open with its values; the reason is shown inside it
+        setInviteError(res.message || "Failed to resend invite");
       }
     } catch (error: any) {
-      console.error("Form validation error:", error);
+      if (!error.errorFields) console.error("Invite re-send failed:", errorSummary(error)); // field errors are shown on the form
       if (error.errorFields) {
         error.errorFields.forEach((field: any) => toast.error(field.errors[0]));
       } else {
@@ -262,6 +269,13 @@ const InvitePage = () => {
               text: "Expired",
             };
             break;
+          case "not-sent": // the email was never confirmed as sent: the link can't be used; re-send it
+            badgeProps = {
+              status: "error",
+              bg: "bg-red-50 border border-red-300 text-red-700",
+              text: "Not sent",
+            };
+            break;
         }
 
         return (
@@ -317,7 +331,10 @@ const InvitePage = () => {
       {/* Show loading first, then table */}
       {loading ? (
         <div className="flex justify-center items-center h-64">
-          <Spin size="large" tip="Loading invites..." />
+          {/* antd shows a tip only when Spin wraps content */}
+          <Spin size="large" tip="Loading invites...">
+            <div className="w-48 h-24" />
+          </Spin>
         </div>
       ) : list.length === 0 ? (
         // Custom empty state
@@ -391,6 +408,9 @@ const InvitePage = () => {
             </div>
           )}
 
+          {inviteError && (
+            <Alert type="error" showIcon role="alert" className="mb-4" message="Invitation not sent" description={inviteError} />
+          )}
           <Form
             form={formInvite}
             layout="vertical"
@@ -399,10 +419,7 @@ const InvitePage = () => {
             <Form.Item
               label="Client Email"
               name="clientEmail"
-              rules={[
-                { required: true, message: "Please enter client email" },
-                { type: "email", message: "Invalid email format" },
-              ]}
+              rules={emailRules("Please enter client email")}
             >
               <Input disabled />
             </Form.Item>
@@ -413,27 +430,15 @@ const InvitePage = () => {
               rules={[
                 { required: true, message: "Please enter validity period" },
                 {
-                  type: "number",
-                  message: "Invalid number format",
-                  transform: (value) => (value ? Number(value) : value), // ensures validation
-                },
-                {
                   validator: (_, value) => {
-                    if (value && value < 1) {
-                      return Promise.reject(new Error("Validity period must be at least 1 day"));
-                    }
-                    if (value && value > 365) {
-                      return Promise.reject(new Error("Validity period cannot exceed 365 days"));
-                    }
-                    return Promise.resolve();
+                    const problem = inviteDaysProblem(value);
+                    return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
                   },
                 },
               ]}
               tooltip="Set how many days the invite will remain valid"
             >
               <InputNumber
-                min={1}
-                max={365}
                 style={{ width: "100%" }}
                 placeholder="Enter number of days (1-365)"
               />

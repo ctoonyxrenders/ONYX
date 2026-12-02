@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { createMailer } from "@/lib/mailer";
+import { escapeHtml } from "@/lib/escapeHtml";
+import { errorSummary } from "@/lib/safeLog";
 
 export async function POST(req: Request) {
   try {
@@ -36,20 +38,21 @@ export async function POST(req: Request) {
     }
 
     // ✅ Setup Nodemailer Transporter
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: "mu8494759@gmail.com",
-        pass: "dfwc owma lduq jngz",
-      },
-    });
+    // Mailbox credentials come from server-side environment variables only.
+    const emailUser = process.env.EMAIL_USER;
+    const emailPassword = process.env.EMAIL_PASSWORD;
+    if (!emailUser || !emailPassword) {
+      console.error("EMAIL_USER / EMAIL_PASSWORD are not configured.");
+      return NextResponse.json({ error: "Email is not configured" }, { status: 500 });
+    }
+    const transporter = createMailer(emailUser, emailPassword);
 
     // ✅ Email Content with Attachments
     const mailOptions = {
-      from: email,
+      from: { name: "Onyx Renders", address: emailUser },
       to: "careers@onyxrenders.com",
       subject: "📢 Job Application Received",
-      reply_to: email,
+      replyTo: email,
       html: `
       <div style="
         font-family: Arial, sans-serif; 
@@ -60,16 +63,16 @@ export async function POST(req: Request) {
         border-radius: 8px; 
         background-color: #f9f9f9;">
         
-        <h2 style="color: #114046; text-align: center;">📄 ${jobTitle}</h2>
+        <h2 style="color: #114046; text-align: center;">📄 ${escapeHtml(jobTitle)}</h2>
         <p style="font-size: 16px; text-align: center; color: #555;">
           A new job application has been submitted. Below are the details:
         </p>
     
         <div style="background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);">
-          <p><strong>👤 Name:</strong> ${firstName} ${lastName}</p>
-          <p><strong>📞 Contact:</strong> ${contactNo}</p>
-          <p><strong>📍 Location:</strong> ${location}</p>
-          <p><strong>📧 Email:</strong> <a href="mailto:${email}" style="color: #007bff; text-decoration: none;">${email}</a></p>
+          <p><strong>👤 Name:</strong> ${escapeHtml(firstName)} ${escapeHtml(lastName)}</p>
+          <p><strong>📞 Contact:</strong> ${escapeHtml(contactNo)}</p>
+          <p><strong>📍 Location:</strong> ${escapeHtml(location)}</p>
+          <p><strong>📧 Email:</strong> <a href="mailto:${escapeHtml(email)}" style="color: #007bff; text-decoration: none;">${escapeHtml(email)}</a></p>
         </div>
     
         <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
@@ -87,7 +90,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ message: "Application submitted successfully and email sent!" });
   } catch (error) {
-    console.error("Error sending email:", error);
+    console.error("Job application email failed:", errorSummary(error));
     return NextResponse.json(
       { error: "Failed to process form data or send email" },
       { status: 500 }

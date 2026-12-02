@@ -18,6 +18,5 @@
 //   - border border-[#114046] for borders
 //   - hover:bg-[#0e3035] for hover states
 
-export const BUTTON_THEME = "bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035]";
 export const BUTTON_OUTLINE = "border border-[#114046] text-[#114046] hover:bg-[#114046] hover:text-white";
 export const BUTTON_WHITE = "bg-white text-black border border-white hover:bg-transparent hover:text-white";

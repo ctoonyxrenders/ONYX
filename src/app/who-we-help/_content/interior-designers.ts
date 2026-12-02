@@ -21,7 +21,7 @@ const interiorDesigners: WhoWeHelpContent = {
       src: "/home/who we help/interior.webp",
       alt: "Rendering of a designed interior",
     },
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "See relevant work", href: "/gallery" },
     note: "4 quick questions. Scoped proposal within 24 hours.",
   },
@@ -177,7 +177,7 @@ const interiorDesigners: WhoWeHelpContent = {
   cta: {
     heading: ["Scheme ready for approval?", "Send the drawings."],
     body: "Send drawings, a sketch or just the brief. You will have a scoped proposal, with price and timeline, within 24 hours.",
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "Book a Call", href: "/studio/#scheduleCall" },
   },
 };

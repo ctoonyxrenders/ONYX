@@ -1,18 +1,22 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
+import { initials } from "@/lib/avatar";
 import React, { useEffect, useState } from "react";
 import { User, Mail, Edit3, Save, X, Camera, Lock, Phone } from "lucide-react";
-import { Button } from "antd";
+import { Button, Form } from "antd";
+import { confirmPasswordRules, newPasswordRules, PASSWORD_HELP } from "@/lib/passwordPolicy";
 import { getClientProfile, updateClientProfie } from "@/app/api/backend/client";
 import { changeAccountPassword } from "@/app/api/backend/auth";
 import { useRouter } from "next/navigation";
 import { Input } from "antd";
-import { dispatch } from "d3";
 import { logout } from "@/app/store/slices/authSlice";
 import { useDispatch } from "react-redux";
 import toast from "react-hot-toast";
+import NotificationSettings from "@/components/dashboard/shared/NotificationSettings";
 
 interface ProfileData {
   name: string;
+  email: string; // sign-in email, shown read-only
   phone: string;
   address: string;
   companyName: string;
@@ -25,12 +29,12 @@ const ClientSettingPage = () => {
   const [passwordLoading, setPasswordLoading] = useState(false);
 
   const [profileData, setProfileData] = useState<ProfileData>({
-    name: "Jane Client",
-    phone: "jane.client@example.com",
+    name: "",
+    email: "",
+    phone: "",
     address: "",
     companyName: "",
-    profilePic:
-      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=150&h=150&fit=crop&crop=face",
+    profilePic: "",
   });
 
   const [editData, setEditData] = useState({
@@ -40,11 +44,7 @@ const ClientSettingPage = () => {
     companyName: profileData.companyName,
   });
 
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
+  const [passwordForm] = Form.useForm<{ currentPassword: string; newPassword: string; confirmPassword: string }>();
 
   const router = useRouter();
   const dispatch = useDispatch();
@@ -56,6 +56,7 @@ const ClientSettingPage = () => {
         if (res.success) {
           setProfileData({
             name: res.data?.name ?? "",
+            email: res.data?.email ?? "",
             phone: res.data?.phoneNo ?? "",
             address: res.data?.address ?? "",
             companyName: res.data?.companyName ?? "",
@@ -67,7 +68,7 @@ const ClientSettingPage = () => {
       };
       response();
     } catch (error) {
-      console.error("Error fetching ClientProjects:", error);
+      console.error("Error fetching ClientProjects:", errorSummary(error));
     }
   }, []);
   const handleEdit = () => {
@@ -90,15 +91,17 @@ const ClientSettingPage = () => {
     });
   };
 
+  // Save → confirmation and back to view mode; failure → the reason, and the form stays open.
+  // The button never stays stuck loading.
   const handleSave = async () => {
     setLoading(true);
     try {
-
       const res = await updateClientProfie(editData)
       if (res.success) {
 
         setProfileData({
           name: res.data?.name ?? "",
+          email: res.data?.email ?? "",
           phone: res.data?.phoneNo ?? "",
           address: res.data?.address ?? "",
           companyName: res.data?.companyName ?? "",
@@ -109,16 +112,17 @@ const ClientSettingPage = () => {
           phone: res.data?.phoneNo ?? "",
           address: res.data?.address ?? "",
           companyName: res.data?.companyName ?? "",
-
         });
-        setLoading(false)
+        setIsEditing(false);
+        toast.success("Profile updated");
+      } else {
+        toast.error(res.message || "Could not save your profile. Please try again.");
       }
-      else {
-        console.error("Req failed", res.message)
-      }
-    }
-    catch (error) {
-      console.error(error)
+    } catch (error) {
+      console.error("Failed to save client profile:", errorSummary(error));
+      toast.error("Could not save your profile. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -138,14 +142,11 @@ const ClientSettingPage = () => {
   };
 
   // 🔐 Handle password change
-  const handlePasswordChange = async () => {
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      toast.error("New Password and Confirm Password do not match.");
-      return;
-    }
-
+  // Runs only after the form's own checks pass; the server's message (wrong current password,
+  // common password, …) is shown by changeAccountPassword.
+  const handlePasswordChange = async (values: { currentPassword: string; newPassword: string; confirmPassword: string }) => {
     setPasswordLoading(true);
-    const res = await changeAccountPassword(passwordData)
+    const res = await changeAccountPassword(values)
     setPasswordLoading(false)
     if (res.success) {
       dispatch(logout())
@@ -187,11 +188,22 @@ const ClientSettingPage = () => {
               {/* profilePic */}
               <div className="flex flex-col items-center space-y-4">
                 <div className="relative">
-                  <img
-                    src={profileData.profilePic}
-                    alt="Profile"
-                    className="w-24 h-24 rounded-full object-cover border-4 border-gray-200"
-                  />
+                  {profileData.profilePic ? (
+                    <img
+                      src={profileData.profilePic}
+                      alt="Profile"
+                      className="w-24 h-24 rounded-full object-cover border-4 border-gray-200"
+                    />
+                  ) : (
+                    // No picture yet: initials instead of an <img> with an empty src.
+                    <div
+                      role="img"
+                      aria-label="Profile"
+                      className="w-24 h-24 rounded-full border-4 border-gray-200 bg-[#114046] text-white flex items-center justify-center text-2xl font-semibold"
+                    >
+                      {initials(profileData.name)}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -216,6 +228,19 @@ const ClientSettingPage = () => {
                     <div className="px-3 py-2 bg-gray-50 border rounded-md">
                       <span className="text-gray-900">{profileData.name}</span>
                     </div>
+                  )}
+                </div>
+
+                {/* Email (read-only: it is the sign-in address) */}
+                <div>
+                  <label className="flex items-center text-sm font-medium text-gray-700 mb-2">
+                    <Mail className="w-4 h-4 mr-2 text-gray-400" /> Email
+                  </label>
+                  <div className="px-3 py-2 bg-gray-50 border rounded-md">
+                    <span className="text-gray-900 break-all">{profileData.email}</span>
+                  </div>
+                  {isEditing && (
+                    <p className="mt-1 text-xs text-gray-500">This is your sign-in email. Contact us if it needs to change.</p>
                   )}
                 </div>
 
@@ -318,6 +343,10 @@ const ClientSettingPage = () => {
           </div>
         </div>
 
+        <div className="mb-6">
+          <NotificationSettings />
+        </div>
+
         <div className="rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
             <h2 className="text-xl font-semibold text-gray-900 flex items-center">
@@ -325,52 +354,50 @@ const ClientSettingPage = () => {
             </h2>
           </div>
 
-          <div className="px-6 py-6 space-y-4">
-            <Input.Password
-              placeholder="Current Password"
-              value={passwordData.currentPassword}
-              onChange={(e) =>
-                setPasswordData({
-                  ...passwordData,
-                  currentPassword: e.target.value,
-                })
-              }
-              className="w-full px-3 py-2 border rounded-md"
-            />
+          <Form
+            form={passwordForm}
+            layout="vertical"
+            onFinish={handlePasswordChange}
+            requiredMark={false}
+            className="px-6 py-6"
+          >
+            <Form.Item
+              label="Current Password"
+              name="currentPassword"
+              rules={[{ required: true, message: "Please enter your current password." }]}
+            >
+              <Input.Password autoComplete="current-password" />
+            </Form.Item>
 
-            <Input.Password
-              placeholder="New Password"
-              value={passwordData.newPassword}
-              onChange={(e) =>
-                setPasswordData({
-                  ...passwordData,
-                  newPassword: e.target.value,
-                })
-              }
-              className="w-full px-3 py-2 border rounded-md"
-            />
+            <Form.Item
+              label="New Password"
+              name="newPassword"
+              rules={newPasswordRules}
+              extra={PASSWORD_HELP}
+              hasFeedback
+            >
+              <Input.Password autoComplete="new-password" />
+            </Form.Item>
 
-            <Input.Password
-              placeholder="Confirm New Password"
-              value={passwordData.confirmPassword}
-              onChange={(e) =>
-                setPasswordData({
-                  ...passwordData,
-                  confirmPassword: e.target.value,
-                })
-              }
-              className="w-full px-3 py-2 border rounded-md"
-            />
+            <Form.Item
+              label="Confirm New Password"
+              name="confirmPassword"
+              dependencies={["newPassword"]}
+              rules={confirmPasswordRules("newPassword")}
+              hasFeedback
+            >
+              <Input.Password autoComplete="new-password" />
+            </Form.Item>
 
             <Button
               type="primary"
+              htmlType="submit"
               loading={passwordLoading}
-              onClick={handlePasswordChange}
               className="w-full"
             >
               Change Password
             </Button>
-          </div>
+          </Form>
         </div>
       </div>
     </div>

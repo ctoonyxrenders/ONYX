@@ -1,19 +1,15 @@
 "use client";
 
 import React from "react";
-import { Layout } from "antd";
+import { useVisibleViewportHeight } from "@/lib/useVisibleViewportHeight";
 
-const { Content } = Layout;
-
+// The chat fills exactly the visible screen below the dashboard header (see .dashboard-chat in
+// globals.css); the page does not scroll, only the message list does.
 export default function ChatLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return (
-
-    <Layout className="chat" style={{ height: "100vh" }}>
-      <Content style={{ padding: 0, background: "#fff" }}>{children}</Content>
-    </Layout>
-  );
+  useVisibleViewportHeight();
+  return <div className="chat dashboard-chat bg-white">{children}</div>;
 }

@@ -4,13 +4,13 @@
 // paragraphs format as the service and Who We Help sections. Paragraphs run
 // the full width to the right gutter, like the other sections.
 
-import { HEADING, BODY, SMALL } from "@/components/shared/typography";
+import { HEADING, BODY, LABEL } from "@/components/shared/typography";
 import Lines from "@/components/shared/Lines";
 
 const WhoWeAre = () => {
   return (
     <section className="w-full bg-white section">
-      <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary`}>Who we are</p>
+      <p className={LABEL}>Who we are</p>
 
       <h2 className={`${HEADING} leading-tight mt-4 md:mt-6`}>
         <Lines lines={["Most studios render what you send.", "We understand what you're building."]} />

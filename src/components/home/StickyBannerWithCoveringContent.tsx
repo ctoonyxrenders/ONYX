@@ -5,9 +5,8 @@
 
 "use client";
 
-import React, { ReactNode, useRef } from "react";
-import { motion } from "framer-motion";
-import { useInView } from "framer-motion";
+import { ReactNode, useRef } from "react";
+import { motion, useInView } from "framer-motion";
 
 interface StickyBannerWithCoveringContentProps {
   banner: ReactNode;
@@ -28,24 +27,16 @@ export function StickyBannerWithCoveringContent({
         {banner}
       </div>
 
-      {/* CONTENT - covers the banner as it scrolls up */}
-      <div className="relative w-full z-20 bg-white">
-        <motion.div
-          ref={contentRef}
-          className="relative w-full bg-white"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: isInView ? 1 : 0 }}
-          transition={{
-            duration: 1.2,
-            ease: "easeOut",
-            delay: 0,
-          }}
-        >
-          <div className="bg-white">
-            {children}
-          </div>
-        </motion.div>
-      </div>
+      {/* CONTENT - covers the banner as it scrolls up, fading in once. */}
+      <motion.div
+        ref={contentRef}
+        className="relative z-20 w-full bg-white"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: isInView ? 1 : 0 }}
+        transition={{ duration: 1.2, ease: "easeOut" }}
+      >
+        {children}
+      </motion.div>
     </div>
   );
 }

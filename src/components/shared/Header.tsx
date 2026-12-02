@@ -131,10 +131,17 @@ export default function Header() {
           >
             Sign in
           </Link>
-          <Link href="/studio/#scheduleCall">
-            <button className="bg-[#114046] text-white rounded-full hover:bg-[#0e3035] transition-colors px-6 py-2 lg:px-8 lg:py-3 nav font-semibold">
-              Request a Proposal
-            </button>
+          {/* Start a private discussion: no proposal or project needed */}
+          <Link
+            href="/dashboard/start/"
+            className={`nav font-semibold rounded-full border px-5 py-2 lg:px-6 lg:py-3 inline-flex items-center justify-center transition-colors ${
+              light ? "border-white/80 text-white hover:bg-white/10" : "border-[#114046] text-[#114046] hover:bg-[#114046]/5"
+            }`}
+          >
+            Let&apos;s Talk
+          </Link>
+          <Link href="/request-a-proposal/" className="bg-[#114046] text-white rounded-full hover:bg-[#0e3035] transition-colors px-6 py-2 lg:px-8 lg:py-3 nav font-semibold inline-flex items-center justify-center">
+            Request a Proposal
           </Link>
         </div>
       </div>

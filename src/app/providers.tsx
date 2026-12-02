@@ -1,7 +1,11 @@
 "use client";
 
+// antd v5 renders some things (messages, modals, the click "wave") with the React 18 render API,
+// which React 19 removed. This official Ant Design patch supplies the React 19 equivalent; it
+// must load before any antd component renders, so it is imported first, here.
+import "@ant-design/v5-patch-for-react-19";
 import React from "react";
-import { ConfigProvider } from "antd";
+import { App, ConfigProvider } from "antd";
 
 const antdTheme = {
   token: {
@@ -71,6 +75,10 @@ const antdTheme = {
 
 export function ConfigProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ConfigProvider theme={antdTheme}>{children}</ConfigProvider>
+    <ConfigProvider theme={antdTheme}>
+      {/* Provides message/modal/notification with the theme above via App.useApp(); no extra DOM.
+          Notifications (the chat alerts) open below the dashboards' 64px header. */}
+      <App component={false} notification={{ top: 72 }}>{children}</App>
+    </ConfigProvider>
   );
 }

@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
-import PageTransition from "@/components/shared/PageTransition";
-import { Header, LowerFooter } from "@/components/shared";
 import { Toaster } from "react-hot-toast";
-import Link from "next/link";
-import ScrollToTop from "@/components/shared/ScrollToTop";
 import { ConfigProviders } from "./providers";
 import AppWrapper from "@/components/shared/AppWrapper";
 
@@ -78,11 +74,29 @@ export const metadata: Metadata = {
   description: "Onyx Renders offers high-quality 3D architectural rendering, visualization, animations, and Pano360. From interior & exterior 3D renderings to walkthroughs & virtual tours, we bring designs to life.",
 };
 
+// Browser/app chrome colour (Onyx teal) for the installed app and mobile browsers.
+export const viewport: Viewport = {
+  themeColor: "#114046",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // data-scroll-behavior: smooth scrolling (globals.css) — Next.js turns it off during route changes.
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
+      {/* Installable app (PWA): rendered in <head> directly — Next.js streams `metadata` tags into
+          <body>, where browsers ignore a manifest link (Chrome then reports "no manifest"). The
+          manifest is the static public/manifest.webmanifest; icons in public/icons/. */}
+      <head>
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
+        <meta name="application-name" content="Onyx Renders" />
+        <meta name="apple-mobile-web-app-title" content="Onyx Renders" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+      </head>
       <body className={`${poppins.variable} ${centuryGothic.variable} antialiased min-h-screen flex flex-col`}>
         <ConfigProviders>
           <Toaster toastOptions={{
@@ -99,17 +113,8 @@ export default function RootLayout({
               },
             },
           }} position="bottom-right" reverseOrder={false} />
+          {/* Header, footer, page transition and scroll-to-top live in AppWrapper. */}
           <AppWrapper>{children}</AppWrapper>
-          {/* <PageTransition />
-
-          <Header />
-          <ScrollToTop />
-          <Link href="/studio/#scheduleCall" className="fixed -right-8 lg:-right-12 3xl:-right-28 top-1/2 transform -translate-y-1/2 bg-[#114046] text-white rounded-t-xl  px-2 py-1 lg:px-4 lg:py-2 3xl:px-6 3xl:py-4 -rotate-90 z-50 shadow border">
-            <span className="font-semibold text-sm lg:text-xl 3xl:text-5xl">Contact Us</span>
-          </Link>
-
-          <main className="flex-grow">{children}</main>
-          <LowerFooter /> */}
         </ConfigProviders>
       </body>
     </html>

@@ -1,6 +1,7 @@
+import { errorSummary } from "@/lib/safeLog";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { AppDispatch } from "../store";
-import { getCurrentUser, loginApi, LoginRequest, User } from "@/app/api/backend/auth";
+import { getCurrentUser, loginApi, LoginRequest, registerSelfApi, RegisterRequest, User } from "@/app/api/backend/auth";
 
 interface AuthState {
 	user: User | null;
@@ -29,6 +30,13 @@ const authSlice = createSlice({
 			state.user = action.payload;
 			state.isAuthenticated = true;
 			state.error = null;
+		},
+		// Phase 7D: the password was right; the admin's authenticator code is needed next.
+		loginNeedsCode(state) {
+			state.loading = false;
+			state.error = null;
+			state.isAuthenticated = false;
+			state.user = null;
 		},
 		loginFailure(state, action: PayloadAction<string>) {
 			state.loading = false;
@@ -61,6 +69,7 @@ export const {
 	loginStart,
 	loginSuccess,
 	loginFailure,
+	loginNeedsCode,
 	logout,
 	setUser,
 	fetchUserStart
@@ -71,20 +80,46 @@ export default authSlice.reducer;
 // =====================
 // Thunk: Login
 // =====================
+// Returns "code" when the admin must enter an authenticator code next (Phase 7D).
 export const loginThunk =
-	(body: LoginRequest) => async (dispatch: AppDispatch) => {
+	(body: LoginRequest) => async (dispatch: AppDispatch): Promise<"ok" | "code" | "failed"> => {
 		try {
 			dispatch(loginStart());
 			const res = await loginApi(body);
 
-			if (res && res.data) {
+			if (res && res.data && res.data.twoFactorRequired === true) {
+				dispatch(loginNeedsCode());
+				return "code";
+			}
+			if (res && res.data && res.data.user && res.data.token) {
 				dispatch(loginSuccess(res.data.user));
 				localStorage.setItem("token", res.data.token);
-			} else {
-				dispatch(loginFailure(res.message));
+				return "ok";
 			}
+			dispatch(loginFailure(res.message));
+			return "failed";
 		} catch (error) {
 			dispatch(loginFailure("Login failed"));
+			return "failed";
+		}
+	};
+
+// =====================
+// Thunk: Register (public "Let's Talk" sign-up) — the server signs the new client in, so the
+// session is stored exactly as after a login. Returns the server's reply for the form to show.
+// =====================
+export const registerThunk =
+	(body: RegisterRequest) => async (dispatch: AppDispatch): Promise<{ ok: boolean; status: number; message: string }> => {
+		try {
+			const res = await registerSelfApi(body);
+			if (res && res.success && res.data) {
+				localStorage.setItem("token", res.data.token);
+				dispatch(loginSuccess(res.data.user));
+				return { ok: true, status: res.statusCode, message: res.message };
+			}
+			return { ok: false, status: res?.statusCode ?? 0, message: res?.message || "We couldn't create your account. Please try again." };
+		} catch {
+			return { ok: false, status: 0, message: "We couldn't create your account. Please try again." };
 		}
 	};
 
@@ -103,7 +138,7 @@ export const fetchUser = () => async (dispatch: AppDispatch) => {
 			dispatch(setUser(null));
 		}
 	} catch (error) {
-		console.error("Failed to fetch user:", error);
+		console.error("Failed to fetch user:", errorSummary(error));
 		dispatch(setUser(null)); // Set user to null instead of loginFailure
 	}
 };

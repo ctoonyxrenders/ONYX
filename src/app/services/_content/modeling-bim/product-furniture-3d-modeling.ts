@@ -93,7 +93,7 @@ const productFurniture3dModeling: ServiceContent = {
   inlineCta: {
     text: "Drawings ready? Send them and we will tell you exactly what this should be.",
     note: "No commitment. A scoped proposal with price and timeline within 24 hours.",
-    action: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    action: { label: "Request a Proposal", href: "/request-a-proposal/" },
   },
 
   terms: {
@@ -131,7 +131,7 @@ const productFurniture3dModeling: ServiceContent = {
       "The first conversation costs nothing and does not commit you to anything.",
     ],
     actions: [
-      { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+      { label: "Request a Proposal", href: "/request-a-proposal/" },
       { label: "Book a Call", href: "/studio/#scheduleCall" },
     ],
   },
@@ -194,7 +194,7 @@ const productFurniture3dModeling: ServiceContent = {
   closingCta: {
     heading: ["Send the drawings.", "We will tell you what", "this should be."],
     actions: [
-      { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+      { label: "Request a Proposal", href: "/request-a-proposal/" },
       { label: "Book a Call", href: "/studio/#scheduleCall" },
     ],
     note: "4 quick questions. Scoped proposal with price and timeline within 24 hours.",

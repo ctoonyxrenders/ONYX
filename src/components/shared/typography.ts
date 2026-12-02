@@ -6,3 +6,6 @@
 export const HEADING = "heading";
 export const BODY = "text-small";
 export const SMALL = "text-x-small";
+
+/** Small uppercase marker above a heading, e.g. "01 — THE BRIEF". */
+export const LABEL = `${SMALL} uppercase tracking-[0.25em] text-secondary`;

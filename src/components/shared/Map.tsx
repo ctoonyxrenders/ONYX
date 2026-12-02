@@ -3,8 +3,6 @@ export const revalidate = 0;
 import React, { useEffect, useState } from "react";
 import WorldMap, { CountryContext, SizeOption } from "react-svg-worldmap";
 import { fetchMapData } from "@/lib/sanity";
-import { get } from "http";
-import { client } from "@/sanity/lib/client";
 
 export default function Map() {
   const [size, setSize] = useState<SizeOption | number | null>(null);

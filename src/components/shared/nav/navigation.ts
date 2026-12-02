@@ -127,6 +127,12 @@ export const serviceColumns: ServiceGroup[][] = [
 /** Flat list — /services/[slug] uses this for generateStaticParams. */
 export const services: ServiceLink[] = serviceGroups.flatMap((g) => g.services);
 
+/** The Who We Help pages, in menu order. Routes, the sitemap and the case
+ *  study picker all read this list. */
+export const audiences: MenuCard[] = navItems
+  .flatMap((item) => (item.menu === "cards" ? item.cards : []))
+  .filter((card) => card.href.startsWith("/who-we-help/"));
+
 /** Shown in the mega menu's preview panel until another is hovered. */
 export const featuredService =
   services.find((s) => s.href === "/services/aerial-masterplan-visualization") ?? services[0];

@@ -32,15 +32,11 @@ const Header = () => {
           A leading name in high-end 3D architectural visualization and large-scale modeling. 1,100+ projects, 30+ countries, delivered by a studio of practising architects, 3D artists and BIM specialists.
         </p>
         <div className="flex items-center gap-6 md:gap-8 flex-wrap">
-          <Link href="/gallery">
-            <button className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035]">
-              See Work
-            </button>
+          <Link href="/gallery" className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] inline-flex items-center justify-center">
+            See Work
           </Link>
-          <Link href="/studio/#scheduleCall">
-            <button className="btn-pill bg-transparent text-[#114046] border border-[#114046] hover:bg-[#114046] hover:text-white">
-              Request a Proposal
-            </button>
+          <Link href="/request-a-proposal/" className="btn-pill bg-transparent text-[#114046] border border-[#114046] hover:bg-[#114046] hover:text-white inline-flex items-center justify-center">
+            Request a Proposal
           </Link>
         </div>
       </div>

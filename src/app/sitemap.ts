@@ -1,5 +1,5 @@
 import { MetadataRoute } from "next";
-import { navItems, services } from "@/components/shared/nav/navigation";
+import { audiences, services } from "@/components/shared/nav/navigation";
 import { fetchCaseStudies } from "@/lib/sanity";
 
 const SITE_URL = "https://onyxrenders.com";
@@ -8,6 +8,7 @@ const SITE_URL = "https://onyxrenders.com";
 const STATIC_PAGES = [
   "/",
   "/studio/",
+  "/request-a-proposal/",
   "/career/",
   "/gallery/",
   "/case-studies/",
@@ -19,10 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Services and Who We Help pages come from navigation.ts, the same list
   // that creates their routes, so the sitemap cannot drift from the site.
   const servicePages = services.map((service) => `${service.href}/`);
-  const audiencePages = navItems
-    .flatMap((item) => (item.menu === "cards" ? item.cards : []))
-    .filter((card) => card.href.startsWith("/who-we-help/"))
-    .map((card) => `${card.href}/`);
+  const audiencePages = audiences.map((card) => `${card.href}/`);
 
   // Case studies come from Sanity, so new ones appear without a deploy.
   const caseStudyPages = (await fetchCaseStudies((slug) => slug)).map(

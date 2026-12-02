@@ -8,7 +8,7 @@
 // so each study can have its own number of sections and images.
 
 import { Rule } from "sanity";
-import { navItems, services } from "../../components/shared/nav/navigation";
+import { audiences, services } from "../../components/shared/nav/navigation";
 
 /** Services offered on the site, for the "Services used" picker. */
 const SERVICE_OPTIONS = services.map((service) => ({
@@ -17,10 +17,10 @@ const SERVICE_OPTIONS = services.map((service) => ({
 }));
 
 /** Who We Help pages, for the "See how we work with …" link. */
-const AUDIENCE_OPTIONS = navItems
-  .flatMap((item) => (item.menu === "cards" ? item.cards : []))
-  .filter((card) => card.href.startsWith("/who-we-help/"))
-  .map((card) => ({ title: card.label, value: card.href.replace("/who-we-help/", "") }));
+const AUDIENCE_OPTIONS = audiences.map((card) => ({
+  title: card.label,
+  value: card.href.replace("/who-we-help/", ""),
+}));
 
 const image = (name: string, title: string, description?: string) => ({
   name,

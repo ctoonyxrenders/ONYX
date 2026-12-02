@@ -4,7 +4,7 @@
 // images all come from Sanity (lib/sanity.ts); only these labels come from
 // navigation.ts, so a renamed service or audience page updates everywhere.
 
-import { navItems, services } from "@/components/shared/nav/navigation";
+import { audiences, services } from "@/components/shared/nav/navigation";
 
 /** "bim-modeling" -> "BIM Modeling". Unknown slugs fall back to the slug. */
 export function serviceLabel(slug: string): string {
@@ -13,15 +13,12 @@ export function serviceLabel(slug: string): string {
 
 /** "developers" -> "Real Estate Developers", or null if no such page. */
 export function audienceLabel(slug: string): string | null {
-  const card = navItems
-    .flatMap((item) => (item.menu === "cards" ? item.cards : []))
-    .find((item) => item.href === `/who-we-help/${slug}`);
-  return card?.label ?? null;
+  return audiences.find((card) => card.href === `/who-we-help/${slug}`)?.label ?? null;
 }
 
 /** Shared by every case study's closing band. */
 export const CLOSING_ACTIONS = [
-  { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+  { label: "Request a Proposal", href: "/request-a-proposal/" },
   { label: "Book a Call", href: "/studio/#scheduleCall" },
 ];
 export const CLOSING_NOTE =

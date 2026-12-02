@@ -115,10 +115,8 @@ const Services = () => {
 
       {/* Button Section */}
       <div className="flex justify-center items-center my-20">
-        <Link href="/career">
-        <button className=" text-white border border-white btn-pill hover:bg-white hover:text-black">
+        <Link href="/career" className="text-white border border-white btn-pill hover:bg-white hover:text-black inline-flex items-center justify-center">
           Join our team
-        </button>
         </Link>
       </div>
     </div>

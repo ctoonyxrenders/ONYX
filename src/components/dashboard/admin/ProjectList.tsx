@@ -1,4 +1,8 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
+import { localDayDate } from "@/lib/calendarDate"; // project dates are calendar days (same day in every time zone)
+import { formatMoney } from "@/lib/currency";
+import { imageSrc, initials } from "@/lib/avatar";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -19,12 +23,11 @@ import {
   MoreOutlined,
   EditOutlined,
 } from "@ant-design/icons";
-import { NumericFormat } from "react-number-format";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import CreateProjectModal from "./CreateProjectModal";
 import ViewEditProjectModal from "./ViewEditProjectModal";
-import { CreateProjectBody, ProjectApiResponse } from "@/types/api";
+import { CreateProjectBody, ProjectApiResponse, UpdateProjectBody } from "@/types/api";
 import {
   createProjectApi,
   getAllProjects,
@@ -69,7 +72,7 @@ const ProjectList = () => {
         toast.error("Failed to fetch projects");
       }
     } catch (error) {
-      console.error("Error fetching projects:", error);
+      console.error("Error fetching projects:", errorSummary(error));
       toast.error("Error fetching projects");
     } finally {
       setLoading((prev) => ({ ...prev, fetchProjects: false }));
@@ -85,6 +88,11 @@ const ProjectList = () => {
     setLoading((prev) => ({ ...prev, createProject: true }));
     try {
       const resCreateProject = await createProjectApi(values);
+      if (!resCreateProject.success || !resCreateProject.data?._id) {
+        // e.g. the chosen client no longer exists; keep the form open so it can be corrected
+        toast.error(resCreateProject.message || "Could not create the project");
+        return;
+      }
       //send message to user with project details
       const res = await sendProjectMessage(values.clientId, {
         _id: resCreateProject.data?._id as string,
@@ -96,24 +104,25 @@ const ProjectList = () => {
       fetchProjects(); // refresh list
       setIsCreateModalVisible(false);
     } catch (error) {
-      console.error(error);
+      console.error("Error creating project:", errorSummary(error));
     } finally {
       setLoading((prev) => ({ ...prev, createProject: false }));
     }
   };
 
   // ✅ Handle update project
-  const handleUpdateProject = async (values: CreateProjectBody) => {
+  const handleUpdateProject = async (values: UpdateProjectBody) => {
     if (!selectedProject) return;
 
     setLoading((prev) => ({ ...prev, updateProject: true }));
     try {
-      await updateProjectApi(selectedProject._id, values);
+      const res = await updateProjectApi(selectedProject._id, values);
+      if (!res.success) return; // the error is shown by the API helper; keep the form open
       fetchProjects(); // refresh list
       setIsViewEditModalVisible(false);
       setSelectedProject(null);
     } catch (error) {
-      console.error("Error updating project:", error);
+      console.error("Error updating project:", errorSummary(error));
     } finally {
       setLoading((prev) => ({ ...prev, updateProject: false }));
     }
@@ -130,7 +139,7 @@ const ProjectList = () => {
       setDeleteProjectModalVisible(false);
       setSelectedProject(null);
     } catch (error) {
-      console.error("Error deleting project:", error);
+      console.error("Error deleting project:", errorSummary(error));
       toast.error("Failed to delete project");
     } finally {
       setLoading((prev) => ({ ...prev, deleteProject: false }));
@@ -177,8 +186,9 @@ const ProjectList = () => {
     {
       title: "Title",
       dataIndex: "title",
+      // Long titles wrap within a bounded width instead of widening the table.
       render: (text: string) => (
-        <span className="text-xs sm:text-sm md:text-base">{text}</span>
+        <span className="block min-w-[120px] max-w-[220px] break-words text-xs sm:text-sm md:text-base">{text}</span>
       ),
     },
     {
@@ -186,10 +196,12 @@ const ProjectList = () => {
       dataIndex: "clientId",
       render: (client: { profilePic: string; name: string; email: string }) => (
         <Space className="flex flex-row">
-          <Avatar shape="square" size={60} src={client?.profilePic} />
-          <div>
-            <p className="text-xs sm:text-sm md:text-base">{client?.name}</p>
-            <p className="text-xs sm:text-sm md:text-base">{client?.email}</p>
+          <Avatar shape="square" size={40} src={imageSrc(client?.profilePic)}>
+            {initials(client?.name)}
+          </Avatar>
+          <div className="min-w-0 max-w-[200px]">
+            <p className="truncate text-xs sm:text-sm md:text-base" title={client?.name}>{client?.name}</p>
+            <p className="truncate text-xs sm:text-sm text-gray-500" title={client?.email}>{client?.email}</p>
           </div>
         </Space>
       ),
@@ -198,8 +210,8 @@ const ProjectList = () => {
       title: "Start Date",
       dataIndex: "startDate",
       render: (startDate: string) => (
-        <p className="text-xs sm:text-sm md:text-base">
-          {new Date(startDate).toLocaleDateString()}
+        <p className="whitespace-nowrap text-xs sm:text-sm md:text-base">
+          {localDayDate(startDate)?.toLocaleDateString() ?? 'N/A'}
         </p>
       ),
     },
@@ -207,8 +219,8 @@ const ProjectList = () => {
       title: "End Date",
       dataIndex: "endDate",
       render: (endDate: string) => (
-        <p className="text-xs sm:text-sm md:text-base">
-          {endDate ? new Date(endDate).toLocaleDateString() : 'N/A'}
+        <p className="whitespace-nowrap text-xs sm:text-sm md:text-base">
+          {localDayDate(endDate)?.toLocaleDateString() ?? 'N/A'}
         </p>
       ),
     },
@@ -225,7 +237,7 @@ const ProjectList = () => {
             | "default"
             | "warning",
           className:
-            "capitalize min-w-[130px] text-center rounded-full px-4 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm",
+            "capitalize min-w-[104px] text-center rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm",
         };
 
         switch (status.toLowerCase()) {
@@ -243,7 +255,7 @@ const ProjectList = () => {
               ...badgeProps,
               status: "success",
               className:
-                "capitalize w-[130px] rounded-full px-2 py-2 text-sm font-medium flex items-center justify-center border border-green-300 bg-green-50 text-green-700",
+                "capitalize min-w-[104px] rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border border-green-300 bg-green-50 text-green-700",
             };
             break;
           case "pending":
@@ -251,7 +263,7 @@ const ProjectList = () => {
               ...badgeProps,
               status: "warning",
               className:
-                "capitalize w-[130px] rounded-full px-2 py-2 text-sm font-medium flex items-center justify-center border border-yellow-300 bg-yellow-50 text-yellow-700",
+                "capitalize min-w-[104px] rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border border-yellow-300 bg-yellow-50 text-yellow-700",
             };
             break;
           default:
@@ -259,7 +271,7 @@ const ProjectList = () => {
               ...badgeProps,
               status: "default",
               className:
-                "capitalize w-[120px] rounded-full px-4 py-1.5 text-sm font-medium flex items-center justify-center border border-gray-300 bg-gray-50 text-gray-700",
+                "capitalize min-w-[104px] rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border border-gray-300 bg-gray-50 text-gray-700",
             };
             break;
         }
@@ -271,13 +283,7 @@ const ProjectList = () => {
     {
       title: "Budget",
       render: (record: { budget: number; currency: string }) => (
-        <NumericFormat
-          className="text-xs sm:text-sm md:text-base"
-          value={record.budget}
-          displayType="text"
-          thousandSeparator={true}
-          prefix={record.currency + " "}
-        />
+        <span className="text-xs sm:text-sm md:text-base whitespace-nowrap">{formatMoney(record.budget, record.currency)}</span>
       ),
     },
     {
@@ -296,7 +302,7 @@ const ProjectList = () => {
             triggerNode.parentElement as HTMLElement
           }
         >
-          <span className="cursor-pointer border-b-2 text-blue-600 border-blue-500">
+          <span className="whitespace-nowrap cursor-pointer border-b-2 text-blue-600 border-blue-500">
             See description
           </span>
         </Dropdown>
@@ -305,6 +311,8 @@ const ProjectList = () => {
     {
       title: "Action",
       dataIndex: "actions",
+      width: 80,
+      fixed: "right" as const, // stays reachable while the rest of the table scrolls sideways
       render: (_: unknown, record: ProjectApiResponse) => (
         <Dropdown
           menu={{
@@ -337,7 +345,7 @@ const ProjectList = () => {
           }}
           trigger={["click"]}
         >
-          <Button icon={<MoreOutlined />} />
+          <Button icon={<MoreOutlined />} aria-label={`Actions for ${record.title || "project"}`} title="Actions" />
         </Dropdown>
       ),
     },
@@ -409,6 +417,10 @@ const ProjectList = () => {
         style={{ maxWidth: "90vw" }}
       >
         <p>Are you sure you want to delete this project?</p>
+        {/* What happens to its invoices (backend delete_project / insights) */}
+        <p className="mt-2 text-sm text-gray-500">
+          Its unpaid invoices will be hidden and can no longer be paid. Payments already received stay in the revenue figures.
+        </p>
         <div className="flex justify-end space-x-2 mt-4">
           <Button
             onClick={() => {

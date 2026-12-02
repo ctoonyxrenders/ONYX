@@ -1,4 +1,5 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
 import React, { useEffect, useState } from "react";
 import {
     User,
@@ -15,7 +16,10 @@ import { Button, Skeleton } from "antd"; // 👈 import Skeleton
 import { UserApiResponse, UpdateAdminBody } from "@/types/api";
 import { getAdminProfile, updateAdminProfileApi } from "@/app/api/backend/admin";
 import Image from "next/image";
+import { displayName, imageSrc, initials } from "@/lib/avatar";
 import toast from "react-hot-toast";
+import NotificationSettings from "@/components/dashboard/shared/NotificationSettings";
+import TwoStepSettings from "@/components/dashboard/admin/TwoStepSettings";
 
 const SettingPage = () => {
     const [isEditing, setIsEditing] = useState(false);
@@ -48,7 +52,7 @@ const SettingPage = () => {
     const handleEdit = () => {
         setIsEditing(true);
         setEditData({
-            name: profileData?.name || "",
+            name: displayName(profileData?.name, "admin"),
             companyName: (profileData as any)?.companyName || "",
             address: (profileData as any)?.address || "",
             phoneNo: (profileData as any)?.phoneNo || "",
@@ -58,7 +62,7 @@ const SettingPage = () => {
     const handleCancel = () => {
         setIsEditing(false);
         setEditData({
-            name: profileData?.name || "",
+            name: displayName(profileData?.name, "admin"),
             companyName: (profileData as any)?.companyName || "",
             address: (profileData as any)?.address || "",
             phoneNo: (profileData as any)?.phoneNo || "",
@@ -68,7 +72,13 @@ const SettingPage = () => {
     const handleSave = async () => {
         setLoading(true);
         try {
-            await updateAdminProfileApi(editData);
+            // The API helper reports failures in the result (it never throws), so check it: a failed
+            // save used to show "updated successfully" and display values that weren't saved.
+            const res = await updateAdminProfileApi(editData);
+            if (!res.success) {
+                toast.error(res.message || "Failed to update profile. Please try again.");
+                return;
+            }
             setProfileData({
                 ...(profileData as UserApiResponse),
                 ...editData,
@@ -76,7 +86,7 @@ const SettingPage = () => {
             setIsEditing(false);
             toast.success("Profile updated successfully");
         } catch (error) {
-            console.error(error);
+            console.error("Failed to update admin profile:", errorSummary(error));
             toast.error("Failed to update profile. Please try again.");
         } finally {
             setLoading(false);
@@ -136,13 +146,24 @@ const SettingPage = () => {
                             {/* Avatar */}
                             <div className="flex flex-col items-center space-y-4">
                                 <div className="relative">
-                                    <Image
-                                        src={profileData?.profilePic || "/default-avatar.png"}
-                                        alt="Profile"
-                                        width={96}
-                                        height={96}
-                                        className="w-24 h-24 rounded-full object-cover border-4 border-gray-200"
-                                    />
+                                    {imageSrc(profileData?.profilePic) ? (
+                                        <Image
+                                            src={imageSrc(profileData?.profilePic) as string}
+                                            alt="Profile"
+                                            width={96}
+                                            height={96}
+                                            className="w-24 h-24 rounded-full object-cover border-4 border-gray-200"
+                                        />
+                                    ) : (
+                                        // No photo yet: initials instead of a missing default image.
+                                        <div
+                                            role="img"
+                                            aria-label="Profile"
+                                            className="w-24 h-24 rounded-full border-4 border-gray-200 bg-[#114046] text-white flex items-center justify-center text-2xl font-semibold"
+                                        >
+                                            {initials(displayName(profileData?.name, "admin"))}
+                                        </div>
+                                    )}
                                     {isEditing && (
                                         <label className="absolute bottom-0 right-0 bg-blue-600 text-white p-2 rounded-full cursor-pointer hover:bg-blue-700 transition-colors">
                                             <Camera className="w-4 h-4" />
@@ -173,7 +194,7 @@ const SettingPage = () => {
                                         />
                                     ) : (
                                         <div className="px-3 py-2 bg-gray-50 border rounded-md">
-                                            <span className="text-gray-900">{profileData?.name}</span>
+                                            <span className="text-gray-900">{displayName(profileData?.name, "admin")}</span>
                                         </div>
                                     )}
                                 </div>
@@ -267,6 +288,9 @@ const SettingPage = () => {
                         </div>
                     </div>
                 </div>
+
+                <NotificationSettings />
+                <TwoStepSettings />
             </div>
         </div>
     );

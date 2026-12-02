@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Card, Form, Input, Button, Typography, message } from "antd";
+import { App, Card, Form, Input, Button, Typography } from "antd";
 import { resetPassword } from "@/app/api/backend/auth";
+import { confirmPasswordRules, newPasswordRules, PASSWORD_HELP } from "@/lib/passwordPolicy";
 
 const { Title, Text } = Typography;
 
@@ -12,19 +13,17 @@ const ResetPasswordPage = () => {
     const token = searchParams.get("token");
     const [loading, setLoading] = useState(false);
     const router = useRouter();
+    const { message } = App.useApp();
 
     const onFinish = async (values: { password: string; confirmPassword: string }) => {
-        if (values.password !== values.confirmPassword) {
-            message.error("Passwords do not match!");
-            return;
-        }
-
         setLoading(true);
         try {
-            await resetPassword({ token: token as string, newPassword: values.password });
-            router.push("/dashboard/login");
-        } catch (error) {
-            message.error("Something went wrong!");
+            // resetPassword never throws; it shows the server's message (e.g. a password-policy
+            // or expired-link error) itself. Only a successful reset leaves this page.
+            const res = await resetPassword({ token: token as string, newPassword: values.password, confirmPassword: values.confirmPassword });
+            if (res.success) router.push("/dashboard/login");
+        } catch {
+            message.error("Something went wrong. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -44,13 +43,11 @@ const ResetPasswordPage = () => {
                     <Form.Item
                         label="New Password"
                         name="password"
-                        rules={[
-                            { required: true, message: "Please enter your new password!" },
-                            { min: 6, message: "Password must be at least 6 characters." },
-                        ]}
+                        rules={newPasswordRules}
+                        extra={PASSWORD_HELP}
                         hasFeedback
                     >
-                        <Input.Password placeholder="Enter new password" />
+                        <Input.Password placeholder="Enter new password" autoComplete="new-password" />
                     </Form.Item>
 
                     <Form.Item
@@ -58,21 +55,9 @@ const ResetPasswordPage = () => {
                         name="confirmPassword"
                         dependencies={["password"]}
                         hasFeedback
-                        rules={[
-                            { required: true, message: "Please confirm your password!" },
-                            ({ getFieldValue }) => ({
-                                validator(_, value) {
-                                    if (!value || getFieldValue("password") === value) {
-                                        return Promise.resolve();
-                                    }
-                                    return Promise.reject(
-                                        new Error("Passwords do not match!")
-                                    );
-                                },
-                            }),
-                        ]}
+                        rules={confirmPasswordRules("password")}
                     >
-                        <Input.Password placeholder="Confirm new password" />
+                        <Input.Password placeholder="Confirm new password" autoComplete="new-password" />
                     </Form.Item>
 
                     <Form.Item>

@@ -1,4 +1,5 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
 
 import { useEffect, useState } from "react";
 import { Row, Col, Card, Statistic, Typography } from "antd";
@@ -29,10 +30,10 @@ export const ProjectInsightsCards = () => {
         if (response.success) {
           setInsights(response.data);
         } else {
-          console.error("Failed to fetch insights:", response);
+          console.error("Failed to fetch insights:", response?.message);
         }
       } catch (err) {
-        console.error("Error fetching insights:", err);
+        console.error("Error fetching insights:", errorSummary(err));
       }
     };
 

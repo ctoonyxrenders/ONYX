@@ -38,13 +38,13 @@ export async function getAllMessagesOfConversation(conversationId: string, limit
     )
 }
 
-export async function uploadChatFile(file: File): Promise<ApiResponse<{ fileUrl: string }>> {
+export async function uploadChatFile(file: File): Promise<ApiResponse<{ fileUrl: string; fileType?: "image" | "file" }>> {
     const formData = new FormData();
     formData.append("file", file);
 
     return apiWrapper(
         async () => {
-            const response = await api.post<ApiResponse<{ fileUrl: string }>>(`/chat/upload-file`, formData, {
+            const response = await api.post<ApiResponse<{ fileUrl: string; fileType?: "image" | "file" }>>(`/chat/upload-file`, formData, {
                 headers: {
                     "Content-Type": "multipart/form-data",
                 },
@@ -68,6 +68,25 @@ export async function getProjectWithId(id: string): Promise<ApiResponse<ProjectA
         async () => {
             const response = await api.post<ApiResponse<ProjectApiResponse>>(`/chat/project`, { id });
             return response.data
+        }
+    )
+}
+// Whether chat attachments can be stored right now (storage configured on the server).
+export async function getChatUploadConfig(): Promise<ApiResponse<{ attachments: boolean; maxBytes: number }>> {
+    return apiWrapper(
+        async () => {
+            const response = await api.get<ApiResponse<{ attachments: boolean; maxBytes: number }>>(`/chat/upload-config`);
+            return response.data;
+        }
+    )
+}
+
+// Unread messages for the signed-in user's badge (client: own conversation; admin: all).
+export async function getUnreadCount(): Promise<ApiResponse<{ unread: number; conversationId?: string | null }>> {
+    return apiWrapper(
+        async () => {
+            const response = await api.get<ApiResponse<{ unread: number; conversationId?: string | null }>>(`/chat/unread-count`);
+            return response.data;
         }
     )
 }

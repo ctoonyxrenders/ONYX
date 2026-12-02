@@ -1,7 +1,8 @@
-import { PageProps } from '../../../../../../.next/types/app/page';
 import Application from './Application';
 
-interface Props extends PageProps {
+// Props declared here rather than imported from the generated .next/types folder, so type checks
+// don't depend on whether (or how) a dev server or build has populated .next.
+interface Props {
   params: Promise<{ jobtitle: string }>
 }
 

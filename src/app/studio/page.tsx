@@ -55,7 +55,7 @@ const Page = () => {
         eyebrow="Next step"
         heading={["Tell us what you're", "building."]}
         body="Send drawings, a sketch or just the brief. You'll have a scoped proposal within 24 hours. Prefer to talk it through first? Book a 30-minute session with the studio."
-        actions={[{ label: "Request a Proposal", href: "/studio/#scheduleCall" }]}
+        actions={[{ label: "Request a Proposal", href: "/request-a-proposal/" }]}
         note="4 quick questions. Reply within 24 hours."
       />
 

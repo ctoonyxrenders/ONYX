@@ -21,7 +21,7 @@ const architects: WhoWeHelpContent = {
       src: "/home/who we help/architects.webp",
       alt: "Rendering of an architectural project in its landscape",
     },
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "See relevant work", href: "/gallery" },
     note: "4 quick questions. Scoped proposal within 24 hours.",
   },
@@ -178,7 +178,7 @@ const architects: WhoWeHelpContent = {
   cta: {
     heading: ["Submission date in the diary?", "Let's work back from it."],
     body: "Send drawings, a sketch or just the brief. You will have a scoped proposal, with price and timeline, within 24 hours.",
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "Book a Call", href: "/studio/#scheduleCall" },
   },
 };

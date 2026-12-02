@@ -9,7 +9,7 @@ import { HEADING, BODY, SMALL } from "@/components/shared/typography";
 import Lines from "@/components/shared/Lines";
 import type { ImageItem } from "@/lib/sanity";
 import type { ServiceContent } from "../_types";
-import StatsRow from "./StatsRow";
+import StatsRow from "@/components/shared/StatsRow";
 import HeroSlideshow from "./HeroSlideshow";
 
 export default function ServiceHero({

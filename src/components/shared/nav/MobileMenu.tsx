@@ -122,10 +122,15 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           >
             Sign in
           </Link>
-          <Link href="/studio/#scheduleCall" onClick={close}>
-            <button className="btn-pill btn-theme w-full">
-              Request a Proposal
-            </button>
+          <Link
+            href="/dashboard/start/"
+            onClick={close}
+            className="btn-pill w-full inline-flex items-center justify-center border border-[#114046] text-[#114046] hover:bg-[#114046]/5 transition-colors"
+          >
+            Let&apos;s Talk
+          </Link>
+          <Link href="/request-a-proposal/" onClick={close} className="btn-pill btn-theme w-full inline-flex items-center justify-center">
+            Request a Proposal
           </Link>
         </div>
       </aside>

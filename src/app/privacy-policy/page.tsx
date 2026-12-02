@@ -134,7 +134,7 @@ export default function PrivacyPolicy() {
               <li>The right to lodge a complaint with a regulatory authority</li>
             </ul>
             <p className="mt-2">To exercise any of these rights, please contact us at:</p>
-            <Link href='mailto:info@onyxrenders.com' className="mt-1 font-bold">Email: info@onyxrenders.com</Link>
+            <Link href='mailto:inquiries@onyxrenders.com' className="mt-1 font-bold">Email: inquiries@onyxrenders.com</Link>
           </section>
 
           <div className="border-t border-gray-200 pt-6"></div>
@@ -165,7 +165,7 @@ export default function PrivacyPolicy() {
 
           <section>
             <p>For any questions regarding this Privacy Policy, please contact us at:</p>
-            <Link href='mailto:info@onyxrenders.com' className="mt-2 font-bold">Email: info@onyxrenders.com</Link>
+            <Link href='mailto:inquiries@onyxrenders.com' className="mt-2 font-bold">Email: inquiries@onyxrenders.com</Link>
             <br />
             <Link href='/' className="font-bold">Website: www.onyxrenders.com</Link>
           </section>

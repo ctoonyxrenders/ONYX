@@ -1,4 +1,6 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
+import { formatMoney } from "@/lib/currency";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -11,12 +13,15 @@ import {
   Spin,
   Alert,
   Descriptions,
+  Grid,
 } from "antd";
 import { EyeOutlined, DeleteOutlined, MoreOutlined } from "@ant-design/icons";
-import { NumericFormat } from "react-number-format";
 import { getClientProjects } from "@/app/api/backend/client";
 import { ClientProject } from "@/types/api";
-import { format } from "date-fns";
+import { formatProjectDate, projectDateRange } from "@/lib/projectDates";
+import { normaliseProjectStatus, projectStatusLabel } from "@/lib/projectStatus";
+import ProjectFiles from "@/components/dashboard/shared/ProjectFiles";
+import { MessageSafetyWarning } from "@/components/dashboard/shared/ChatSafety";
 
 const ProjectList = () => {
   const [list, setList] = useState<ClientProject[]>([]);
@@ -29,6 +34,10 @@ const ProjectList = () => {
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedRow, setSelectedRow] = useState<ClientProject | null>(null);
+  // Below lg (tablets/phones): description and dates move to the details view, the View action is
+  // pinned to the right, and any remaining overflow scrolls inside the table only.
+  const screens = Grid.useBreakpoint();
+  const narrow = screens.sm === false;
 
   // ✅ Fetch projects with pagination
   const fetchProjects = async (
@@ -44,8 +53,6 @@ const ProjectList = () => {
         limit: currentPageSize,
       });
 
-      console.log("RESPONSE PROJECTS", res.data)
-
       if (res.success && res.data) {
         // Expect API to return { data: [...], meta: { totalItems } }
         setList(res.data as ClientProject[]);
@@ -56,7 +63,7 @@ const ProjectList = () => {
         setTotal(0);
       }
     } catch (err) {
-      console.error("Error fetching projects:", err);
+      console.error("Error fetching projects:", errorSummary(err));
       setError("Network error while fetching projects");
       setList([]);
       setTotal(0);
@@ -69,15 +76,11 @@ const ProjectList = () => {
     fetchProjects(page, pageSize);
   }, [page, pageSize]);
 
+  // All three statuses (ongoing used to show as "Unknown"); labels from the shared status list.
+  const BADGE = { pending: "warning", ongoing: "processing", completed: "success" } as const;
   const getStatus = (status: string) => {
-    switch (status) {
-      case "completed":
-        return <Badge status="success" text="Completed" />;
-      case "pending":
-        return <Badge status="warning" text="Pending" />;
-      default:
-        return <Badge status="default" text="Unknown" />;
-    }
+    const s = normaliseProjectStatus(status);
+    return <Badge status={s ? BADGE[s] : "default"} text={projectStatusLabel(status)} />;
   };
 
   const viewDetails = (row: ClientProject) => {
@@ -98,7 +101,7 @@ const ProjectList = () => {
       dataIndex: "title",
       key: "title",
       render: (title: string) => (
-        <span className="font-medium">{title || "Untitled"}</span>
+        <span className={`block font-medium break-words ${narrow ? "max-w-[150px]" : "min-w-[140px] max-w-[260px]"}`}>{title || "Untitled"}</span>
       ),
     },
     {
@@ -114,7 +117,7 @@ const ProjectList = () => {
             | "default"
             | "warning",
           className:
-            "capitalize min-w-[130px] text-center rounded-full px-4 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm",
+            "capitalize min-w-[96px] text-center rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm",
         };
 
         switch (status.toLowerCase()) {
@@ -141,7 +144,7 @@ const ProjectList = () => {
               ...badgeProps,
               status: "warning",
               className:
-                "capitalize w-[130px] rounded-full px-2 py-2 text-sm font-medium flex items-center justify-center border border-yellow-300 bg-yellow-50 text-yellow-700",
+                "capitalize min-w-[96px] rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border border-yellow-300 bg-yellow-50 text-yellow-700",
             };
             break;
           default:
@@ -149,7 +152,7 @@ const ProjectList = () => {
               ...badgeProps,
               status: "default",
               className:
-                "capitalize w-[120px] rounded-full px-4 py-1.5 text-sm font-medium flex items-center justify-center border border-gray-300 bg-gray-50 text-gray-700 shadow-sm",
+                "capitalize min-w-[96px] rounded-full px-3 py-1.5 text-sm font-medium flex items-center justify-center border border-gray-300 bg-gray-50 text-gray-700 shadow-sm",
             };
             break;
         }
@@ -161,6 +164,7 @@ const ProjectList = () => {
       title: "Description",
       dataIndex: "description",
       key: "desc",
+      responsive: ["lg" as const], // shown in the details view on smaller screens
       render: (_: any, record: ClientProject) => {
         if (!record.description) {
           return (
@@ -178,6 +182,7 @@ const ProjectList = () => {
                   key: "description",
                   label: (
                     <div style={{ maxWidth: 300, whiteSpace: "normal" }}>
+                      <MessageSafetyWarning warning={record.safetyWarning} />
                       {record.description}
                     </div>
                   ),
@@ -197,25 +202,14 @@ const ProjectList = () => {
       title: "Start/End Date",
       dataIndex: "date",
       key: "date",
+      responsive: ["md" as const], // shown in the details view on phones
       render: (_: any, record: ClientProject) => {
-        // Check if date object exists and has the required properties
-        if ((!record.startDate || !record.endDate)) {
-          return (
-            <span style={{ color: "#999", fontStyle: "italic" }}>
-              No dates available
-            </span>
-          );
-        }
-
-        const startDate = record.startDate || "N/A";
-        const endDate = record.endDate || "N/A";
-
-        return (
-          <Space direction="vertical" size={0}>
-            <span key="start" style={{ fontSize: "12px" }}>
-              {format(new Date(startDate), "MMM d, yyyy")} / {format(new Date(endDate), "MMM d, yyyy")}
-            </span>
-          </Space>
+        // The start date is shown even when there is no end date yet.
+        const range = projectDateRange(record.startDate, record.endDate);
+        return range ? (
+          <span className="whitespace-nowrap" style={{ fontSize: "12px" }}>{range}</span>
+        ) : (
+          <span style={{ color: "#999", fontStyle: "italic" }}>No dates available</span>
         );
       },
     },
@@ -223,15 +217,9 @@ const ProjectList = () => {
       title: "Budget",
       dataIndex: "budget",
       key: "budget",
-      render: (budget: number) =>
+      render: (budget: number, record: ClientProject) =>
         budget ? (
-          <NumericFormat
-            value={budget}
-            displayType="text"
-            prefix="$"
-            thousandSeparator
-            style={{ fontWeight: 500, color: "#52c41a" }}
-          />
+          <span style={{ fontWeight: 500, color: "#52c41a" }} className="whitespace-nowrap">{formatMoney(budget, record.currency)}</span>
         ) : (
           <span style={{ color: "#999", fontStyle: "italic" }}>
             Not specified
@@ -241,14 +229,16 @@ const ProjectList = () => {
     {
       title: "Action",
       key: "actions",
+      fixed: "right" as const, // stays reachable while the rest of the table scrolls sideways
+      width: narrow ? 56 : 80,
       render: (_: any, record: ClientProject) => (
         <Button
           icon={<EyeOutlined />}
           onClick={() => viewDetails(record)}
           type="default"
           size="middle"
-          className="mr-2"
           title="View Details"
+          aria-label={`View details of ${record.title || "project"}`}
         ></Button>
       ),
     },
@@ -307,6 +297,7 @@ const ProjectList = () => {
           dataSource={list}
           rowKey={(record) => record.id || Math.random().toString()}
           scroll={{ x: "max-content" }}
+          size={narrow ? "small" : screens.lg === false ? "middle" : "large"}
           pagination={{
             current: page,
             pageSize,
@@ -358,6 +349,7 @@ const ProjectList = () => {
               <Descriptions.Item label="Description">
                 {selectedRow.description ? (
                   <span style={{ whiteSpace: "pre-line" }}>
+                    <MessageSafetyWarning warning={selectedRow.safetyWarning} />
                     {selectedRow.description}
                   </span>
                 ) : (
@@ -368,22 +360,16 @@ const ProjectList = () => {
               </Descriptions.Item>
 
               <Descriptions.Item label="Start Date">
-                {format(new Date(selectedRow.startDate), "MMM d, yyyy") || "N/A"}
+                {formatProjectDate(selectedRow.startDate)}
               </Descriptions.Item>
 
               <Descriptions.Item label="End Date">
-                {format(new Date(selectedRow.endDate), "MMM d, yyyy") || "N/A"}
+                {formatProjectDate(selectedRow.endDate)}
               </Descriptions.Item>
 
               <Descriptions.Item label="Budget">
                 {selectedRow.budget ? (
-                  <NumericFormat
-                    value={selectedRow.budget}
-                    displayType="text"
-                    prefix="$"
-                    thousandSeparator
-                    style={{ fontWeight: 500, color: "#52c41a" }}
-                  />
+                  <span style={{ fontWeight: 500, color: "#52c41a" }}>{formatMoney(selectedRow.budget, selectedRow.currency, { withCode: true })}</span>
                 ) : (
                   <span style={{ color: "#999", fontStyle: "italic" }}>
                     Not specified
@@ -391,6 +377,7 @@ const ProjectList = () => {
                 )}
               </Descriptions.Item>
             </Descriptions>
+            {(selectedRow._id || selectedRow.id) && <ProjectFiles projectId={(selectedRow._id || selectedRow.id) as string} />}
           </div>
         )}
       </Modal>

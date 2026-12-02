@@ -153,10 +153,8 @@ export default function CaseStudies() {
         <Link href="/case-studies" className="text-small underline underline-offset-4 hover:text-[#114046] transition-colors">
           All case studies
         </Link>
-        <Link href="/studio/#scheduleCall">
-          <button className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035]">
-            Request a Proposal
-          </button>
+        <Link href="/request-a-proposal/" className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] inline-flex items-center justify-center">
+          Request a Proposal
         </Link>
       </div>
 

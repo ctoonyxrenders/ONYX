@@ -15,12 +15,12 @@
 
 import Image from "next/image";
 import { blurDataURL } from "@/constants";
-import { HEADING, SMALL } from "@/components/shared/typography";
+import { HEADING, LABEL } from "@/components/shared/typography";
 import styles from "@/components/home/home.module.css";
 import type { ImageItem } from "@/lib/sanity";
 import type { ServiceContent } from "../_types";
 import { NAV_INDENT } from "./ServiceSection";
-import ArrowLink from "./ArrowLink";
+import ArrowLink from "@/components/shared/ArrowLink";
 
 const COPIES = 3;
 
@@ -34,7 +34,7 @@ export default function RangeSection({
   return (
     <section aria-labelledby="range-heading" className="section relative z-10 bg-white">
       <div className={NAV_INDENT}>
-        <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary`}>The range</p>
+        <p className={LABEL}>The range</p>
         <h2 id="range-heading" className={`${HEADING} mt-4 md:mt-6 leading-tight`}>
           {range.heading}
         </h2>

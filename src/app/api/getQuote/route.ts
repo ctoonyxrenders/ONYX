@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { createMailer } from "@/lib/mailer";
+import { escapeHtml } from "@/lib/escapeHtml";
+import { errorSummary } from "@/lib/safeLog";
 
 export async function POST(req: Request) {
   try {
@@ -23,18 +25,20 @@ export async function POST(req: Request) {
     }
 
     // ✅ Setup Nodemailer Transporter
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: "mu8494759@gmail.com",
-        pass: "dfwc owma lduq jngz",
-      },
-    });
+    // Mailbox credentials come from server-side environment variables only.
+    const emailUser = process.env.EMAIL_USER;
+    const emailPassword = process.env.EMAIL_PASSWORD;
+    if (!emailUser || !emailPassword) {
+      console.error("EMAIL_USER / EMAIL_PASSWORD are not configured.");
+      return NextResponse.json({ error: "Email is not configured" }, { status: 500 });
+    }
+    const transporter = createMailer(emailUser, emailPassword);
 
     // ✅ Email Content
     const mailOptions = {
-      to: "info@onyxrenders.com",
-      reply_to: email,
+      from: { name: "Onyx Renders", address: emailUser },
+      to: "inquiries@onyxrenders.com",
+      replyTo: email,
       subject: `📩 New Quote Request: ${subject}`,
       html: `
         <div style="
@@ -52,11 +56,11 @@ export async function POST(req: Request) {
             </p>
 
             <div style="background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);">
-            <p><strong>👤 Name:</strong> ${name}</p>
-            <p><strong>📧 Email:</strong> <a href="mailto:${email}" style="color: #007bff; text-decoration: none;">${email}</a></p>
-            <p><strong>📞 Contact:</strong> ${countryCode} ${contactNo}</p>
-            <p><strong>📌 Inquiry Type:</strong> ${inquiry}</p>
-            <p><strong>📝 Message:</strong> ${message}</p>
+            <p><strong>👤 Name:</strong> ${escapeHtml(name)}</p>
+            <p><strong>📧 Email:</strong> <a href="mailto:${escapeHtml(email)}" style="color: #007bff; text-decoration: none;">${escapeHtml(email)}</a></p>
+            <p><strong>📞 Contact:</strong> ${escapeHtml(countryCode)} ${escapeHtml(contactNo)}</p>
+            <p><strong>📌 Inquiry Type:</strong> ${escapeHtml(inquiry)}</p>
+            <p><strong>📝 Message:</strong> ${escapeHtml(message)}</p>
             </div>
 
             <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
@@ -73,6 +77,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ message: "Email sent successfully" });
   } catch (error) {
+    console.error("Quote email failed:", errorSummary(error));
     return NextResponse.json(
       { error: "Failed to send email" },
       { status: 500 }

@@ -7,10 +7,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { blurDataURL } from "@/constants";
-import { BODY, SMALL } from "@/components/shared/typography";
+import { BODY, SMALL, LABEL } from "@/components/shared/typography";
 import type { CaseStudyCard as Card } from "@/lib/sanity";
-
-const RESULT = `${SMALL} uppercase tracking-[0.25em] text-secondary`;
 
 export default function CaseStudyCard({
   study,
@@ -42,7 +40,7 @@ export default function CaseStudyCard({
       {featured ? (
         <div className="mt-5 md:mt-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4 md:gap-10">
           <div className="md:max-w-2xl">
-            <p className={RESULT}>{study.result}</p>
+            <p className={LABEL}>{study.result}</p>
             <h2 className="heading leading-tight mt-3 group-hover:text-brand transition-colors">
               {study.title}
             </h2>
@@ -54,7 +52,7 @@ export default function CaseStudyCard({
         </div>
       ) : (
         <div className="mt-5 md:mt-6">
-          <p className={RESULT}>{study.result}</p>
+          <p className={LABEL}>{study.result}</p>
           <h3 className="text-lg md:text-xl lg:text-2xl font-light leading-snug mt-3 group-hover:text-brand transition-colors">
             {study.title}
           </h3>

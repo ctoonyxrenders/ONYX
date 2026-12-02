@@ -1,7 +1,10 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
+import { PaymentStateTag } from "@/components/dashboard/shared/PaymentStateTag";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
+  App,
   Table,
   Input,
   Button,
@@ -18,7 +21,7 @@ import {
   Spin,
   Alert,
   Descriptions,
-  message,
+  Grid,
 } from "antd";
 import {
   PlusCircleOutlined,
@@ -29,11 +32,14 @@ import {
   EllipsisOutlined,
   LoadingOutlined,
 } from "@ant-design/icons";
-import { NumericFormat } from "react-number-format";
+import { currencyOptions, formatMoney, isSupportedCurrency } from "@/lib/currency";
+import { formatDay, fromPickerDay, toPickerDay } from "@/lib/calendarDate";
+import { amountProblem, invoiceEditPayload, termProblem } from "@/lib/invoiceForm";
 import { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import toast from "react-hot-toast";
-import { EditInvoiceBody, Invoice, InvoiceResponse } from "@/types/api";
+import { downloadInvoicePdf } from "@/lib/invoiceDownload";
+import { Invoice, InvoiceResponse } from "@/types/api";
 import {
   deleteInvoice,
   editInvoice,
@@ -53,7 +59,12 @@ interface Project {
 }
 
 const InvoiceList = () => {
+  const { message } = App.useApp(); // themed messages (static message.* can't read context)
   const [invoiceList, setInvoiceList] = useState<Invoice[]>([]);
+  // Phones (below antd's sm breakpoint): project shown under the invoice number and a single
+  // actions button, so the number and amount fit on screen next to the pinned actions.
+  const screens = Grid.useBreakpoint();
+  const compact = screens.sm === false;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -66,12 +77,14 @@ const InvoiceList = () => {
   });
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [modalMode, setModalMode] = useState<ModalMode>("add");
-  const [clients, setClients] = useState<{ id: number; name: string }[]>([]);
   const [projects, setProjects] = useState<Project[]>([]); // Add projects state
   const [projectsLoading, setProjectsLoading] = useState(false); // Add loading state for projects
 
   // Enhanced loading states
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
+  // One id per "Add invoice" form: re-submitting the same form (e.g. after a timeout) returns the
+  // invoice already created instead of creating a second one.
+  const createRequestId = useRef<string | undefined>(undefined);
   const [isUpdatingInvoice, setIsUpdatingInvoice] = useState(false);
   const [isDeletingInvoice, setIsDeletingInvoice] = useState(false);
 
@@ -137,7 +150,7 @@ const InvoiceList = () => {
         toast.error("No projects found. Please create a project first.");
       }
     } catch (error) {
-      console.error("Error fetching projects:", error);
+      console.error("Error fetching projects:", errorSummary(error));
 
       // Fallback: Extract unique projects from invoices as backup
       const uniqueProjects = Array.from(
@@ -216,15 +229,9 @@ const InvoiceList = () => {
   useEffect(() => {
     fetchInvoices(currentPage, pageSize);
 
-    // Fetch clients and projects list if needed (only on initial load)
+    // Projects for the invoice form (only on initial load). (A former call to a non-existent
+    // /api/clients route was removed: it always failed and its result was never used.)
     if (currentPage === 1) {
-      // Fetch clients
-      fetch("/api/clients")
-        .then((res) => res.json())
-        .then((data) => setClients(data))
-        .catch(() => setClients([]));
-
-      // Fetch projects
       fetchProjects();
     }
   }, [currentPage, pageSize]);
@@ -233,8 +240,26 @@ const InvoiceList = () => {
     setDeleteInvoiceModalVisible({ visible: true, invoice: row });
   };
 
+  // PDF made by the server from the stored invoice.
+  const handleDownload = async (row: Invoice) => {
+    const id = toast.loading("Preparing the invoice PDF…");
+    const r = await downloadInvoicePdf("admin", row);
+    if (r.ok) toast.success(`Downloaded ${r.fileName}`, { id });
+    else toast.error(r.message, { id });
+  };
+
   const dropdownMenu = (row: Invoice) => ({
     items: [
+      ...(compact
+        ? [{
+            key: "view",
+            label: (
+              <div onClick={() => openModal("view", row)}>
+                <EyeOutlined /> Preview
+              </div>
+            ),
+          }]
+        : []),
       {
         key: "edit",
         label: (
@@ -243,19 +268,30 @@ const InvoiceList = () => {
           </div>
         ),
       },
-      {
-        key: "delete",
-        label: (
-          <div onClick={() => deleteRow(row)}>
-            <DeleteOutlined /> Delete
-          </div>
-        ),
-      },
+      // A paid invoice is part of the financial record: it can't be deleted (the server refuses too).
+      row.status === "paid"
+        ? {
+            key: "delete",
+            disabled: true,
+            label: (
+              <span title="Paid invoices can't be deleted: they are part of the financial record.">
+                <DeleteOutlined /> Delete (paid invoices can&apos;t be deleted)
+              </span>
+            ),
+          }
+        : {
+            key: "delete",
+            label: (
+              <div onClick={() => deleteRow(row)}>
+                <DeleteOutlined /> Delete
+              </div>
+            ),
+          },
       {
         key: "download",
         label: (
-          <div>
-            <DownloadOutlined /> Download
+          <div onClick={() => handleDownload(row)}>
+            <DownloadOutlined /> Download PDF
           </div>
         ),
       },
@@ -283,7 +319,7 @@ const InvoiceList = () => {
         toast.error(res.message || "Failed to delete invoice");
       }
     } catch (error) {
-      console.error("Error deleting invoice:", error);
+      console.error("Error deleting invoice:", errorSummary(error));
       toast.error("Failed to delete invoice");
     } finally {
       setIsDeletingInvoice(false);
@@ -296,6 +332,8 @@ const InvoiceList = () => {
     setSelectedInvoice(invoice || null);
     setIsModalVisible(true);
 
+    // The form only exists in add/edit mode — filling it for a preview warned that it wasn't mounted.
+    if (mode === "view") return;
     if (invoice) {
       // Handle different projectId structures
       const projectId =
@@ -307,13 +345,15 @@ const InvoiceList = () => {
         projectId: projectId,
         amount: invoice.amount ?? 0,
         status: invoice.status,
-        issueDate: dayjs(invoice.issueDate),
-        dueDate: dayjs(invoice.dueDate),
+        // calendar days (UTC), shown as the same day in every time zone
+        issueDate: toPickerDay(invoice.issueDate),
+        dueDate: toPickerDay(invoice.dueDate),
         description: invoice.description,
         currency: invoice.currency,
       });
     } else {
       form.resetFields();
+      createRequestId.current = globalThis.crypto?.randomUUID?.();
       // Set default values for new invoice
       form.setFieldsValue({
         currency: "USD",
@@ -338,6 +378,9 @@ const InvoiceList = () => {
     setIsUpdatingInvoice(false);
   };
 
+  // Editing a paid invoice: its amount and currency are locked (the backend enforces this too).
+  const paidLocked = modalMode === "edit" && selectedInvoice?.status === "paid";
+
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
@@ -349,28 +392,32 @@ const InvoiceList = () => {
           projectId: values.projectId,
           amount: Number(values.amount),
           status: values.status as Invoice["status"],
-          issueDate: dayjs(values.issueDate).format("YYYY-MM-DD"),
-          dueDate: dayjs(values.dueDate).format("YYYY-MM-DD"),
+          issueDate: fromPickerDay(values.issueDate) as string,
+          dueDate: fromPickerDay(values.dueDate) as string,
           description: values.description,
           currency: values.currency,
+          ...(createRequestId.current ? { requestId: createRequestId.current } : {}),
         };
 
         const res = await createInvoice(invoiceData);
 
         if (res.success) {
-          // Show success message first
-          message.success("Invoice created successfully!");
+          const isNew = res.statusCode === 201; // 200 = this form's invoice already existed
+          const number = res.data?.invoiceNumber ? ` ${res.data.invoiceNumber}` : "";
+          message.success(isNew ? `Invoice${number} created successfully!` : `Invoice${number} was already created`);
 
-          // Send invoice message in background
-          try {
-            await sendInvoiceMessage(values.projectId, {
-              _id: res.data?._id as string,
-            });
+          // Send the chat notification once, only for a newly created invoice
+          if (isNew) {
+            try {
+              await sendInvoiceMessage(values.projectId, {
+                _id: res.data?._id as string,
+              });
 
-            toast.success("Invoice notification sent!");
-          } catch (msgError) {
-            console.error("Failed to send invoice message:", msgError);
-            toast.error("Invoice created but notification failed to send");
+              toast.success("Invoice notification sent!");
+            } catch (msgError) {
+              console.error("Failed to send invoice message:", errorSummary(msgError));
+              toast.error("Invoice created but notification failed to send");
+            }
           }
 
           // Close modal and refresh data
@@ -383,15 +430,22 @@ const InvoiceList = () => {
           toast.error(res.message || "Failed to create invoice");
         }
       } else if (modalMode === "edit" && selectedInvoice) {
-        setIsUpdatingInvoice(true);
-
-        const payload: EditInvoiceBody = {
-          amount: Number(values.amount),
-          status: values.status as "unpaid" | "paid",
-          dueDate: dayjs(values.dueDate).format("YYYY-MM-DD"),
-          description: values.description,
+        // Only the fields that changed (a paid invoice's amount/currency never): a description-only
+        // edit can't move the dates, and the project is never sent (it can't change).
+        const payload = invoiceEditPayload(selectedInvoice, {
+          amount: values.amount,
           currency: values.currency,
-        };
+          status: values.status,
+          issueDate: fromPickerDay(values.issueDate),
+          dueDate: fromPickerDay(values.dueDate),
+          description: values.description,
+        });
+        if (Object.keys(payload).length === 0) {
+          message.info("No changes to save.");
+          closeModal();
+          return;
+        }
+        setIsUpdatingInvoice(true);
 
         const res = await editInvoice(selectedInvoice._id, payload);
 
@@ -409,7 +463,7 @@ const InvoiceList = () => {
         }
       }
     } catch (error: any) {
-      console.error("Form validation error:", error);
+      if (!error.errorFields) console.error("Saving the invoice failed:", errorSummary(error)); // field errors are shown on the form
       if (error.errorFields) {
         error.errorFields.forEach((field: any) => toast.error(field.errors[0]));
       } else {
@@ -438,42 +492,53 @@ const InvoiceList = () => {
   // Updated columns to handle different data structures
   const columns: ColumnsType<Invoice> = [
     {
+      title: "Invoice #",
+      dataIndex: "invoiceNumber",
+      width: compact ? 96 : 120,
+      render: (invoiceNumber: string | undefined, record: Invoice) => (
+        <>
+          <span className={`whitespace-nowrap ${compact ? "text-sm" : ""}`}>{invoiceNumber || "—"}</span>
+          {compact && (
+            <span className="block max-w-[96px] truncate text-xs text-gray-500">
+              {typeof record.projectId === "object" ? record.projectId?.title : ""}
+            </span>
+          )}
+        </>
+      ),
+    },
+    {
+      // Internal database id: useful on a wide screen, but on phones and tablets it took most of
+      // the width, so it's only shown from the lg breakpoint (the Invoice # identifies the row).
       title: "Invoice ID",
       dataIndex: "_id",
       width: 100,
       ellipsis: true,
+      responsive: ["lg"],
     },
     {
       title: "Project",
       dataIndex: ["projectId"],
+      responsive: ["sm"], // on phones the project is shown under the invoice number
       render: (projectId: any) => {
         // Handle both object and string projectId
-        if (typeof projectId === "object" && projectId?.title) {
-          return projectId.title;
-        } else if (typeof projectId === "string") {
-          return projectId;
-        }
-        return "N/A";
+        // Long titles wrap within a bounded width instead of widening the table.
+        const text = typeof projectId === "object" && projectId?.title ? projectId.title : typeof projectId === "string" ? projectId : "N/A";
+        return <span className="block min-w-[96px] max-w-[180px] lg:max-w-[240px] break-words">{text}</span>;
       },
     },
     {
       title: "Amount",
       dataIndex: "amount",
-      render: (amount: number) => (
-        <NumericFormat
-          value={amount ?? 0}
-          displayType="text"
-          thousandSeparator
-          prefix="$"
-        />
+      render: (amount: number, record: Invoice) => (
+        <span className={`whitespace-nowrap ${compact ? "text-sm" : ""}`}>{formatMoney(amount, record.currency)}</span>
       ),
     },
     {
       title: "Status",
       dataIndex: "status",
-      render: (status: string) => {
+      render: (status: string, row: Invoice) => {
         const baseClass =
-          "capitalize min-w-[110px] text-center rounded-full px-4 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm";
+          "capitalize min-w-[84px] sm:min-w-[110px] text-center rounded-full px-2 sm:px-4 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm";
 
         let badgeProps = {
           text: status ? status.charAt(0).toUpperCase() + status.slice(1) : "-",
@@ -510,32 +575,45 @@ const InvoiceList = () => {
             break;
         }
 
-        return <Badge {...badgeProps} />;
+        return (
+          <div className="flex flex-col items-start">
+            <Badge {...badgeProps} />
+            <PaymentStateTag invoice={row} />
+          </div>
+        );
       },
     },
     {
       title: "Issue Date",
       dataIndex: "issueDate",
-      render: (date: string) => dayjs(date).format("YYYY-MM-DD"),
+      responsive: ["lg"], // still in the invoice preview; the due date stays visible on smaller screens
+      render: (date: string) => formatDay(date, "YYYY-MM-DD"),
     },
     {
       title: "Due Date",
       dataIndex: "dueDate",
-      render: (date: string) => dayjs(date).format("YYYY-MM-DD"),
+      render: (date: string) => <span className="whitespace-nowrap">{formatDay(date, "YYYY-MM-DD")}</span>,
     },
     {
       title: "Action",
-      width: 120,
-      render: (_, record) => (
+      width: compact ? 56 : 104,
+      fixed: "right", // stays reachable while the rest of the table scrolls sideways
+      render: (_, record) => compact ? (
+        // Preview is in the menu on phones
+        <Dropdown menu={dropdownMenu(record)} trigger={["click"]}>
+          <Button icon={<EllipsisOutlined />} aria-label="Invoice actions" />
+        </Dropdown>
+      ) : (
         <Space>
           <Tooltip title="Preview">
             <Button
               icon={<EyeOutlined />}
               onClick={() => openModal("view", record)}
+              aria-label={`Preview ${record.invoiceNumber || "invoice"}`}
             />
           </Tooltip>
           <Dropdown menu={dropdownMenu(record)} trigger={["click"]}>
-            <Button icon={<EllipsisOutlined />} />
+            <Button icon={<EllipsisOutlined />} aria-label={`Actions for ${record.invoiceNumber || "invoice"}`} />
           </Dropdown>
         </Space>
       ),
@@ -616,6 +694,7 @@ const InvoiceList = () => {
           columns={columns}
           dataSource={invoiceList}
           scroll={{ x: "max-content" }}
+          size={compact ? "small" : screens.lg === false ? "middle" : "large"} // tighter cells on phones and tablets
           rowKey="_id"
           loading={loading}
           pagination={{
@@ -722,6 +801,9 @@ const InvoiceList = () => {
                 <h3 className="font-bold text-xl">
                   {selectedInvoice.projectId?.title || "Untitled Project"}
                 </h3>
+                <p className="font-semibold">
+                  Invoice #: {selectedInvoice.invoiceNumber || "—"}
+                </p>
                 <p className="text-gray-500">
                   Invoice ID: {selectedInvoice._id}
                 </p>
@@ -747,37 +829,33 @@ const InvoiceList = () => {
                   }
   `}
               />
+              <PaymentStateTag invoice={selectedInvoice} />
             </div>
 
+            {/* Phones: one stacked column (two columns squeezed values to one character per line). */}
             <Descriptions
               bordered
-              column={2}
+              column={compact ? 1 : 2}
+              layout={compact ? "vertical" : "horizontal"}
+              size={compact ? "small" : "default"}
               styles={{
-                label: { fontWeight: "bold", width: "140px" },
+                label: { fontWeight: "bold", ...(compact ? {} : { width: "140px" }) },
+                content: { overflowWrap: "anywhere" },
               }}
             >
               <Descriptions.Item label="Amount">
-                <NumericFormat
-                  value={selectedInvoice.amount ?? 0}
-                  displayType="text"
-                  thousandSeparator
-                  prefix={
-                    selectedInvoice.currency === "USD"
-                      ? "$"
-                      : selectedInvoice.currency + " "
-                  }
-                />
+                {formatMoney(selectedInvoice.amount, selectedInvoice.currency, { withCode: true })}
               </Descriptions.Item>
               <Descriptions.Item label="Currency">
                 {selectedInvoice.currency}
               </Descriptions.Item>
               <Descriptions.Item label="Issue Date">
-                {dayjs(selectedInvoice.issueDate).format("YYYY-MM-DD")}
+                {formatDay(selectedInvoice.issueDate, "YYYY-MM-DD")}
               </Descriptions.Item>
               <Descriptions.Item label="Due Date">
-                {dayjs(selectedInvoice.dueDate).format("YYYY-MM-DD")}
+                {formatDay(selectedInvoice.dueDate, "YYYY-MM-DD")}
               </Descriptions.Item>
-              <Descriptions.Item label="Description" span={2}>
+              <Descriptions.Item label="Description" span={compact ? 1 : 2}>
                 {selectedInvoice.description || "-"}
               </Descriptions.Item>
             </Descriptions>
@@ -797,8 +875,10 @@ const InvoiceList = () => {
               name="projectId"
               label="Project"
               rules={[{ required: true, message: "Please select a project" }]}
+              extra={modalMode === "edit" ? "An invoice stays with the project (and client) it was issued for. To bill another project, create a new invoice." : undefined}
             >
               <Select
+                disabled={modalMode === "edit"} // never changed by an edit (the server ignores it)
                 placeholder="Select project"
                 loading={projectsLoading}
                 notFoundContent={
@@ -823,20 +903,35 @@ const InvoiceList = () => {
             <Form.Item
               name="amount"
               label="Amount"
-              rules={[{ required: true, message: "Please enter amount" }]}
+              extra={paidLocked ? "Locked: this invoice is paid." : undefined}
+              rules={[
+                { required: true, message: "Please enter amount" },
+                {
+                  validator: (_, v) => {
+                    if (v === undefined || v === null || paidLocked) return Promise.resolve(); // "required" covers empty
+                    const problem = amountProblem(v);
+                    return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+                  },
+                },
+              ]}
             >
-              <InputNumber
-                min={0}
-                style={{ width: "100%" }}
-                placeholder="Enter amount"
-              />
+              {/* No min/max/precision on the input: those silently changed the typed amount on blur
+                  (0.001 → 0.01, 10,000,000.5 → 9,999,999.99). Out-of-range amounts are reported instead. */}
+              <InputNumber step={0.01} style={{ width: "100%" }} placeholder="Enter amount" disabled={paidLocked} />
             </Form.Item>
 
             <Form.Item
               name="currency"
               label="Currency"
+              extra={paidLocked ? "Locked: this invoice is paid." : "Use the currency the client chose in their project brief."}
+              rules={[
+                {
+                  validator: (_, v) =>
+                    paidLocked || isSupportedCurrency(v) ? Promise.resolve() : Promise.reject(new Error("Choose one of the supported currencies.")),
+                },
+              ]}
             >
-              <Input value={'usd'} />
+              <Select options={currencyOptions} disabled={paidLocked} placeholder="Select currency" />
             </Form.Item>
 
             <Form.Item
@@ -850,20 +945,30 @@ const InvoiceList = () => {
             <Form.Item
               name="dueDate"
               label="Due Date"
-              rules={[{ required: true, message: "Please select due date" }]}
+              dependencies={["issueDate"]}
+              rules={[
+                { required: true, message: "Please select due date" },
+                ({ getFieldValue }) => ({
+                  validator: (_, v) => {
+                    const problem = termProblem(fromPickerDay(getFieldValue("issueDate")), fromPickerDay(v));
+                    return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+                  },
+                }),
+              ]}
             >
               <DatePicker style={{ width: "100%" }} />
             </Form.Item>
 
             <Form.Item name="status" label="Status">
               <Select>
-                <Select.Option value="unpaid">Unpaid</Select.Option>
+                {/* A paid invoice can't go back to unpaid (it would reopen the amount and allow a second payment). */}
+                <Select.Option value="unpaid" disabled={paidLocked}>Unpaid</Select.Option>
                 <Select.Option value="paid">Paid</Select.Option>
               </Select>
             </Form.Item>
 
             <Form.Item name="description" label="Description">
-              <Input.TextArea rows={4} placeholder="Enter description" />
+              <Input.TextArea rows={4} placeholder="Enter description" maxLength={2000} showCount />
             </Form.Item>
           </Form>
         )}

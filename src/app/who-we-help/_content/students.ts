@@ -22,7 +22,7 @@ const students: WhoWeHelpContent = {
       src: "/placeholders/slider-01.svg",
       alt: "Architecture student presentation render",
     },
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "See relevant work", href: "/gallery" },
     note: "4 quick questions. Scoped proposal within 24 hours.",
   },
@@ -180,7 +180,7 @@ const students: WhoWeHelpContent = {
   cta: {
     heading: ["Submission date approaching?", "Tell us when it is."],
     body: "Send drawings, a sketch or just the brief. You will have a scoped proposal, with price and timeline, within 24 hours.",
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "Book a Call", href: "/studio/#scheduleCall" },
   },
 };

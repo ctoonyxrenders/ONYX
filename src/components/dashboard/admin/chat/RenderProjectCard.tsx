@@ -1,4 +1,6 @@
 'use client';
+import { errorSummary } from "@/lib/safeLog";
+import { formatMoney } from "@/lib/currency";
 
 import { RootState } from "@/app/store/store";
 import { ProjectContentMessage, ProjectApiResponse } from "@/types/api";
@@ -13,6 +15,7 @@ import { useSelector } from "react-redux";
 import { useState } from "react";
 import { Modal, Typography, Divider, Spin, Alert } from "antd";
 import { getProjectWithId } from "@/app/api/backend/chat";
+import { MessageSafetyWarning } from "@/components/dashboard/shared/ChatSafety";
 
 const { Text, Title } = Typography;
 
@@ -22,19 +25,22 @@ const RenderProjectCard = (project: ProjectContentMessage) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [projectDetails, setProjectDetails] = useState<ProjectApiResponse | null>(null);
+    const [gone, setGone] = useState(false); // deleted or unknown (404)
 
     const handleOpenModal = async () => {
         setIsModalOpen(true);
         setLoading(true);
         try {
             const res = await getProjectWithId(project._id);
+            setGone(res.statusCode === 404);
             if (res.success && res.data) {
                 setProjectDetails(res.data);
-            } else {
+            } else if (!(res.statusCode >= 400 && res.statusCode < 500)) {
+                // expected replies (404 deleted, 403) are shown in the modal, not logged as errors
                 console.error("Failed to fetch project:", res.message);
             }
         } catch (err) {
-            console.error("Error fetching project:", err);
+            console.error("Error fetching project:", errorSummary(err));
         } finally {
             setLoading(false);
         }
@@ -102,6 +108,8 @@ const RenderProjectCard = (project: ProjectContentMessage) => {
                         />
                     ) : (
                         <div className="space-y-4">
+                            {/* P2: the server's client-only warning on Studio-written text (if any) */}
+                            <MessageSafetyWarning warning={projectDetails.safetyWarning} />
                             {/* Title */}
                             <div>
                                 <Title level={5}>Title</Title>
@@ -145,8 +153,7 @@ const RenderProjectCard = (project: ProjectContentMessage) => {
                                 <DollarCircleOutlined style={{ color: "#52c41a" }} />
                                 <Text strong>Budget:</Text>
                                 <Text>
-                                    {projectDetails.currency}{" "}
-                                    {projectDetails.budget?.toLocaleString()}
+                                    {formatMoney(projectDetails.budget, projectDetails.currency, { withCode: true })}
                                 </Text>
                             </div>
 
@@ -171,7 +178,7 @@ const RenderProjectCard = (project: ProjectContentMessage) => {
                         </div>
                     )
                 ) : (
-                    <Text type="secondary">No project details found.</Text>
+                    <Text type="secondary">{gone ? "This project is no longer available." : "No project details found."}</Text>
                 )}
             </Modal>
         </>

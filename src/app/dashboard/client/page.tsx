@@ -1,18 +1,15 @@
 'use client'; // Remove if you're in the pages directory
 
 import React from "react";
-import { Row, Col } from "antd";
 
 import { ProjectInsightsCards } from "@/components/dashboard/AnnualStatsCard";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 
 const DashboardPage = () => {
   return (
-      <Row gutter={16}>
-        <Col xs={24} lg={24}>
-          <ProjectInsightsCards />
-        </Col>
-      </Row>
+      // No outer Row/Col: a gutter on a single full-width column added -8px side margins, which
+      // made the page scroll sideways on phones. The cards lay out their own grid.
+      <ProjectInsightsCards />
   );
 };
 

@@ -10,7 +10,7 @@ export const revalidate = 60;
 
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { HEADING, BODY, SMALL } from "@/components/shared/typography";
+import { HEADING, BODY, SMALL, LABEL } from "@/components/shared/typography";
 import FooterCTA from "@/components/shared/FooterCTA";
 import StoryFigure from "../_components/StoryFigure";
 import StoryBlock from "../_components/StoryBlock";
@@ -58,7 +58,7 @@ export default async function CaseStudyPage({
     // White page, pulled up behind the transparent header as on the job pages.
     <article className="flow-root bg-white -mt-[var(--header-h)] pt-[var(--header-h)]">
       <header className="section">
-        <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary`}>{label}</p>
+        <p className={LABEL}>{label}</p>
         <h1 className={`${HEADING} leading-tight mt-4 md:mt-6 max-w-4xl`}>{study.title}</h1>
         <p className={`${BODY} text-secondary text-justify mt-6 md:mt-8 max-w-3xl`}>
           {study.intro}

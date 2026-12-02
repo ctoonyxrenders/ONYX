@@ -38,7 +38,6 @@ export const FeedbackVideo = async () => {
 
   return (
     <section className="px-6 md:px-16 lg:px-20 section-y">
-      {/* items-start lines the heading up with the top edge of the video. */}
       {/* items-center balances the copy around the video's midpoint, so it
           overhangs equally above and below rather than only at the bottom. */}
       <div className="flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-16">
@@ -72,15 +71,8 @@ export const FeedbackVideo = async () => {
           </p>
 
           <div className="flex flex-wrap gap-4 mt-8 md:mt-12">
-            <Link href="/studio/#scheduleCall">
-              <button className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035]">
-                Request a Proposal
-              </button>
-            </Link>
-            <Link href="/client-reviews">
-              <button className="btn-pill border border-[#114046]  hover:bg-[#114046] hover:text-white">
-                Read all reviews
-              </button>
+            <Link href="/request-a-proposal/" className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] inline-flex items-center justify-center">
+              Request a Proposal
             </Link>
           </div>
         </div>

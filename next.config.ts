@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SECURITY_HEADERS } from "./src/lib/securityHeaders";
 
 /**
  * Service URLs renamed to match their names. Old links, bookmarks and search
@@ -25,6 +26,11 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   images: {
     domains: ['cdn.sanity.io', 'res.cloudinary.com'],
+  },
+  poweredByHeader: false,
+  // Phase 7A: baseline security headers on every route (see src/lib/securityHeaders.ts).
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async redirects() {
     return Object.entries(RENAMED_SERVICES).map(([from, to]) => ({

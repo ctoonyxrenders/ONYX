@@ -1,7 +1,9 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
+import { displayName, imageSrc, initials } from "@/lib/avatar";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { Input, Button, Avatar, message, Spin, InputRef } from "antd";
+import { App, Input, Button, Avatar, Spin, InputRef, Tooltip } from "antd";
 import {
   SendOutlined,
   SmileOutlined,
@@ -10,7 +12,9 @@ import {
   FileOutlined,
   DownloadOutlined,
   CloseOutlined,
+  FolderOpenOutlined,
 } from "@ant-design/icons";
+import { PendingProjectFile, ProjectFileMessage, ProjectFilePicker, toFileRef } from "@/components/dashboard/shared/ChatProjectFile";
 import {
   getAllMessagesOfConversation,
   getConversationApi,
@@ -19,13 +23,26 @@ import {
 import { useSelector } from "react-redux";
 import { RootState } from "@/app/store/store";
 import { getSocket } from "@/lib/socket";
-import { ConversationApiResponse, InvoiceContentRenderMessage, MessageType, ProjectContentMessage } from "@/types/api";
+import { useChatAttachments } from "@/hooks/useChatAttachments";
+import { useChatReconnect } from "@/hooks/useChatReconnect";
+import { useChatDelivery } from "@/hooks/useChatDelivery";
+import { deliveryState, newTempId } from "@/lib/chatDelivery";
+import MessageStatus from "@/components/dashboard/shared/MessageStatus";
+import { MAX_MESSAGE_LENGTH, mergeMessages, toChatMessage } from "@/lib/chatMessages";
+import { SAFETY_WARNING_EVENT, applySafetyWarning, parseSafetyWarningEvent, type SafetyWarning } from "@/lib/chatSafety";
+import { ChatSafetyNotice, MessageSafetyWarning } from "@/components/dashboard/shared/ChatSafety";
+import { MessageText } from "@/components/dashboard/shared/ChatLinks";
+import { CHAT_ATTACHMENT_ACCEPT, chatAttachmentKind, checkChatAttachment } from "@/lib/chatAttachments";
+import { InvoiceContentRenderMessage, ProjectContentMessage, ProjectFileRef } from "@/types/api";
 import { Reply } from "lucide-react";
 import dayjs from "dayjs";
 import Image from "next/image";
 import '@/components/dashboard/admin/chat/conversation.css'
 import RenderProjectCard from "@/components/dashboard/admin/chat/RenderProjectCard";
 import RenderInvoiceCard from "@/components/dashboard/admin/chat/RenderInvoiceCard";
+
+// Shown in the chat header: clients are talking to the studio.
+const STUDIO_NAME = "Onyx Renders";
 
 interface Message {
   _id: string;
@@ -35,9 +52,14 @@ interface Message {
   type: string;
   content: string | ProjectContentMessage | InvoiceContentRenderMessage;
   fileUrl?: string;
+  metadata?: { text?: string; projectFile?: ProjectFileRef; clientTempId?: string }; // projectFile: shared by ID, link made on click
   createdAt: string;
   tempId?: string;
   replyTo?: Message;
+  status?: string; // server-confirmed: sent / delivered
+  safetyWarning?: SafetyWarning; // 5C-1: recipient-only, from the server
+  localState?: "sending" | "failed"; // this page only, until the server answers
+  sendError?: string;
 }
 
 interface FilePreview {
@@ -47,14 +69,17 @@ interface FilePreview {
 }
 
 export default function ChatUI() {
+  const { message } = App.useApp(); // themed messages (static message.* can't read context)
   const [messages, setMessages] = useState<Message[]>([]);
+  const [safetyNotice, setSafetyNotice] = useState(false); // 5C-1: shown only when the server enables it
+  const [linkSafety, setLinkSafety] = useState(false); // 5C-3: links clickable (via the leaving dialog) only when the server enables it
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
-  const [typingUser, setTypingUser] = useState<string>("");
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [conversationInfo, setConversationInfo] = useState<ConversationApiResponse | null>(null);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  // A checked project file chosen to share (instead of a small chat file).
+  const [projectFile, setProjectFile] = useState<ProjectFileRef | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // File upload states
   const [filePreview, setFilePreview] = useState<FilePreview | null>(null);
@@ -72,17 +97,20 @@ export default function ChatUI() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<InputRef>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
   const socket = getSocket();
+  const { attachmentsAvailable, attachLabel } = useChatAttachments();
+  // The conversation is opened once per signed-in client (the user object changes identity on
+  // every auth refresh, which used to re-open it several times per page load).
+  const openedForRef = useRef<string | null>(null);
+  const userId = user?._id;
+  // Acknowledged sends, delivered/read receipts, typing (see hooks/useChatDelivery).
+  const delivery = useChatDelivery<Message>({ socket, conversationId, userId, setMessages });
+  const { acceptHistoryReadState } = delivery;
 
   /** File handling functions */
-  const getFileType = (file: File): "image" | "video" | "file" => {
-    if (file.type.startsWith("image/")) return "image";
-    if (file.type.startsWith("video/")) return "video";
-    return "file";
-  };
+  const getFileType = (file: File): "image" | "video" | "file" => chatAttachmentKind(file); // same rule as the server
 
   const createPreviewUrl = (file: File, type: "image" | "video" | "file"): string | undefined => {
     if (type === "image" || type === "video") {
@@ -103,12 +131,15 @@ export default function ChatUI() {
     const file = e.target.files?.[0];
     if (!file || !user?._id) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      message.error("File size exceeds 10 MB limit");
+    // Same allowlist, limits and messages as the server (which also checks the real content).
+    const problem = checkChatAttachment(file);
+    if (problem) {
+      message.error(problem);
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
+    setProjectFile(null); // one attachment per message
     const type = getFileType(file);
     const preview = createPreviewUrl(file, type);
 
@@ -157,19 +188,22 @@ export default function ChatUI() {
 
   /** ✅ Fetch conversationId */
   useEffect(() => {
-    if (!isAuthenticated || !user?._id) return;
+    if (!isAuthenticated || !userId) return;
+    if (openedForRef.current === userId) return;
+    openedForRef.current = userId;
 
     const fetchConversation = async () => {
       setIsLoading(true);
       try {
-        const response = await getConversationApi(user._id);
+        const response = await getConversationApi(userId);
         if (response.success && response.data?._id) {
           setConversationId(response.data._id);
-          setConversationInfo(response.data);
         } else {
+          openedForRef.current = null; // allow a retry
           message.error("Failed to load conversation");
         }
       } catch {
+        openedForRef.current = null;
         message.error("Failed to load conversation");
       } finally {
         setIsLoading(false);
@@ -177,7 +211,7 @@ export default function ChatUI() {
     };
 
     fetchConversation();
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, userId]);
 
   /** ✅ Load messages (with pagination support) */
   const loadMessages = useCallback(
@@ -189,20 +223,9 @@ export default function ChatUI() {
       try {
         const res = await getAllMessagesOfConversation(convId, limit, beforeId);
         if (res.success && res.data) {
-          const formatted = res.data.messages.map((msg: MessageType) => ({
-            _id: msg._id,
-            conversationId: msg.conversationId,
-            senderId: typeof msg.senderId === "object" ? msg.senderId._id : msg.senderId,
-            senderInfo:
-              typeof msg.senderId === "object"
-                ? { name: msg.senderId.name, profilePic: msg.senderId.profilePic, role: msg.senderId.role }
-                : undefined,
-            type: msg.type,
-            content: msg.content,
-            fileUrl: msg.fileUrl,
-            createdAt: msg.createdAt,
-            // replyTo: msg.replyTo,
-          }));
+          setSafetyNotice((res.data as { safetyNotice?: unknown }).safetyNotice === true);
+          setLinkSafety((res.data as { linkSafety?: unknown }).linkSafety === true);
+          const formatted = res.data.messages.map(toChatMessage);
 
           if (beforeId) {
             if (formatted.length === 0) {
@@ -225,6 +248,7 @@ export default function ChatUI() {
             }
           } else {
             setMessages(formatted);
+            acceptHistoryReadState(res.data.readState);
             setShouldAutoScroll(true);
             setTimeout(() => scrollToBottom(false), 100);
           }
@@ -240,8 +264,17 @@ export default function ChatUI() {
         setLoadingMore(false);
       }
     },
-    [user?._id, scrollToBottom]
+    [user?._id, scrollToBottom, acceptHistoryReadState]
   );
+
+  /** After a dropped connection: re-join and fetch anything sent meanwhile (no duplicates). */
+  const catchUp = useCallback(async () => {
+    if (!conversationId) return;
+    const res = await getAllMessagesOfConversation(conversationId, 30, null);
+    if (res.success && res.data) setMessages((prev) => mergeMessages(prev, res.data!.messages.map(toChatMessage)));
+  }, [conversationId]);
+  const showSocketError = useCallback((text: string) => message.error(text), [message]);
+  useChatReconnect(socket, conversationId, catchUp, showSocketError);
 
   /** Load initial messages */
   useEffect(() => {
@@ -276,11 +309,20 @@ export default function ChatUI() {
     }
   }, [hasMore, loadingMore, conversationId, loadMessages, handleScrollPositionChange]);
 
+  /** Room membership: "viewing" this conversation only while this page shows it. Leaving on
+   *  unmount/navigation lets the server count new messages as unread again (and badge them);
+   *  StrictMode's extra mount/unmount is harmless — the server cancels a join that a leave follows. */
+  useEffect(() => {
+    if (!conversationId || !socket) return;
+    socket.emit("join_conversation", { conversationId });
+    return () => {
+      socket.emit("leave_conversation", { conversationId });
+    };
+  }, [conversationId, socket]);
+
   /** ✅ Socket listeners */
   useEffect(() => {
     if (!conversationId || !socket) return;
-
-    socket.emit("join_conversation", { conversationId });
 
     const handleReceiveMessage = (msg: Message) => {
       if (msg.conversationId !== conversationId) return;
@@ -305,25 +347,19 @@ export default function ChatUI() {
       }
     };
 
-    const handleTyping = (data: { userId: string; userName: string; isTyping: boolean }) => {
-      if (data.userId === user?._id) return;
-      if (data.isTyping) {
-        setIsTyping(true);
-        setTypingUser(data.userName);
-        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-        typingTimeoutRef.current = setTimeout(() => {
-          setIsTyping(false);
-          setTypingUser("");
-        }, 2000);
-      }
-    };
-
+    // typing indicators: hooks/useChatDelivery
     socket.on("receive_message", handleReceiveMessage);
-    socket.on("user_typing", handleTyping);
+    // 5C-1: the server sends this ONLY to the recipient side; it marks a message already on screen.
+    const handleSafetyWarning = (raw: unknown) => {
+      const w = parseSafetyWarningEvent(raw);
+      if (!w || w.conversationId !== conversationId) return;
+      setMessages((prev) => applySafetyWarning(prev, w.messageId, w.safetyWarning));
+    };
+    socket.on(SAFETY_WARNING_EVENT, handleSafetyWarning);
 
     return () => {
       socket.off("receive_message", handleReceiveMessage);
-      socket.off("user_typing", handleTyping);
+      socket.off(SAFETY_WARNING_EVENT, handleSafetyWarning);
     };
   }, [conversationId, socket, user, scrollToBottom, isNearBottom]);
 
@@ -340,7 +376,7 @@ export default function ChatUI() {
                 height={300}
                 src={msg.fileUrl}
                 alt="img"
-                style={{ maxWidth: 250, borderRadius: 6, cursor: "pointer" }}
+                style={{ maxWidth: "min(250px, 100%)", height: "auto", borderRadius: 6, cursor: "pointer" }}
                 onLoadStart={() => handleImageLoadStart(msg._id)}
                 onLoad={() => handleImageLoad(msg._id)}
                 onError={() => handleImageLoad(msg._id)}
@@ -349,7 +385,7 @@ export default function ChatUI() {
             {/* Show text content below image if exists */}
             {msg.content && String(msg.content).trim() && (
               <div style={{ marginTop: 8 }}>
-                <span>{String(msg.content).trim()}</span>
+                <MessageText text={String(msg.content).trim()} enabled={linkSafety} />
               </div>
             )}
           </div>
@@ -367,13 +403,13 @@ export default function ChatUI() {
               <Button
                 icon={<DownloadOutlined />}
                 size="small"
-                onClick={() => window.open(msg.fileUrl, "_blank")}
+                onClick={() => window.open(msg.fileUrl, "_blank", "noopener,noreferrer")}
               />
             </div>
             {/* Show text content below video if exists */}
             {msg.content && String(msg.content).trim() && (
               <div style={{ marginTop: 8 }}>
-                <span>{String(msg.content).trim()}</span>
+                <MessageText text={String(msg.content).trim()} enabled={linkSafety} />
               </div>
             )}
           </div>
@@ -391,18 +427,23 @@ export default function ChatUI() {
               <Button
                 icon={<DownloadOutlined />}
                 size="small"
-                onClick={() => window.open(msg.fileUrl, "_blank")}
+                onClick={() => window.open(msg.fileUrl, "_blank", "noopener,noreferrer")}
               />
             </div>
             {/* Show text content below file if exists */}
             {msg.content && String(msg.content).trim() && (
               <div style={{ marginTop: 8 }}>
-                <span>{String(msg.content).trim()}</span>
+                <MessageText text={String(msg.content).trim()} enabled={linkSafety} />
               </div>
             )}
           </div>
         );
       }
+    }
+
+    // A shared project file (checked large file): ID + details; Download asks for a link on click.
+    if (msg.type === "projectFile" && msg.metadata?.projectFile) {
+      return <ProjectFileMessage file={msg.metadata.projectFile} text={typeof msg.content === "string" ? msg.content : undefined} />;
     }
 
     if (msg.type === "project" && typeof msg.content !== "string") {
@@ -414,7 +455,7 @@ export default function ChatUI() {
     }
 
     // Regular text message
-    return <span>{String(msg.content).trim()}</span>;
+    return <MessageText text={String(msg.content).trim()} enabled={linkSafety} />;
   };
 
   /** ✅ Handle input */
@@ -422,14 +463,9 @@ export default function ChatUI() {
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value;
       setInput(value);
-      if (!socket || !conversationId) return;
-      if (value.trim()) {
-        socket.emit("typing_start", { conversationId });
-      } else {
-        socket.emit("typing_stop", { conversationId });
-      }
+      delivery.onTypingInput(value); // throttled typing_start, typing_stop when idle/cleared
     },
-    [socket, conversationId]
+    [delivery]
   );
 
   /** ✅ Enhanced send message with file support */
@@ -438,8 +474,10 @@ export default function ChatUI() {
 
     const hasText = input.trim();
     const hasFile = filePreview?.file;
+    const sharedFile = projectFile;
 
-    if (!hasText && !hasFile) return;
+    if (!hasText && !hasFile && !sharedFile) return;
+    if (!delivery.begin()) return; // a send is already starting (double click / repeated Enter)
 
     setIsUploading(true);
     let fileUrl = "";
@@ -454,25 +492,31 @@ export default function ChatUI() {
 
         if (uploadRes.success && uploadRes.data?.fileUrl) {
           fileUrl = uploadRes.data.fileUrl;
-          messageType = filePreview.type;
+          messageType = uploadRes.data.fileType ?? filePreview.type; // the server's verdict
           message.success({ content: "File uploaded!", key: "upload" });
         } else {
-          message.error({ content: "File upload failed", key: "upload" });
+          // The server says why (e.g. type not allowed, content doesn't match, unsafe ZIP).
+          message.error({ content: uploadRes.message || "File upload failed", key: "upload" });
           return;
         }
       }
 
-      // Create optimistic message
-      const tempId = `temp-${Date.now()}-${Math.random()}`;
+      if (sharedFile) messageType = "projectFile"; // the server checks it again before saving
+      const content = hasText ? input : hasFile ? filePreview.file.name : sharedFile ? sharedFile.name : "";
+
+      // Create optimistic message ("Sending…" until the server acknowledges it)
+      const tempId = newTempId();
       const optimisticMsg: Message = {
         _id: tempId,
         tempId,
+        localState: "sending",
         conversationId,
         senderId: user._id,
         senderInfo: { name: user.name || "You", role: user.role || "user" },
         type: messageType,
-        content: hasText ? input : (hasFile ? filePreview.file.name : ""),
+        content,
         fileUrl: fileUrl || undefined,
+        metadata: sharedFile ? { projectFile: sharedFile } : undefined,
         createdAt: new Date().toISOString(),
         replyTo: replyingTo || undefined,
       };
@@ -481,29 +525,31 @@ export default function ChatUI() {
       setMessages((prev) => [...prev, optimisticMsg]);
       setInput("");
       clearFilePreview();
+      setProjectFile(null);
       setReplyingTo(null);
 
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      delivery.stopTyping();
 
       setShouldAutoScroll(true);
       scrollToBottom(true);
 
-      // Send via socket
-      socket?.emit("send_message", {
-        content: hasText ? input : (hasFile ? filePreview.file.name : ""),
+      // Send via socket, acknowledged by the server (see hooks/useChatDelivery)
+      delivery.emitSend({
+        content,
         conversationId,
-        senderId: user._id,
         type: messageType,
         fileUrl: fileUrl || null,
+        projectFileId: sharedFile ? sharedFile.id : null,
         tempId,
         replyTo: replyingTo?._id || null,
       });
 
     } catch (err) {
-      console.error("Error sending message:", err);
+      console.error("Error sending message:", errorSummary(err));
       message.error("Failed to send message");
     } finally {
       setIsUploading(false);
+      delivery.end();
     }
   };
 
@@ -526,7 +572,7 @@ export default function ChatUI() {
     if (!filePreview) return null;
 
     return (
-      <div className="bg-gray-100 border-t border-gray-300 px-4 py-3 flex items-center gap-3">
+      <div className="bg-gray-100 border-t border-gray-300 px-4 py-3 flex items-center gap-3 shrink-0 min-w-0">
         {/* Preview Content */}
         <div className="flex items-center gap-2 flex-1">
           {filePreview.type === "image" && filePreview.preview && (
@@ -585,31 +631,27 @@ export default function ChatUI() {
 
   if (isLoading && !conversationId) {
     return (
-      <div className="flex justify-center items-center h-screen bg-gray-100">
+      <div className="flex flex-1 justify-center items-center bg-gray-100">
         <Spin size="large" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-100">
+    <div className="relative flex flex-1 flex-col min-w-0 min-h-0 bg-gray-100">
       {/* Header */}
-      <div className="bg-white border-b border-gray-300 px-4 py-3">
+      <div className="bg-white border-b border-gray-300 px-4 py-3 shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            {conversationInfo?.clientId && (
-              <Avatar src={conversationInfo.clientId.profilePic} size={40}>
-                {conversationInfo.clientId.name?.charAt(0)}
-              </Avatar>
-            )}
+            {/* The client is talking to the studio, so the header names the studio (not the client). */}
+            <Avatar src="/logo/logo-without-text-white.svg" size={40} alt="" style={{ backgroundColor: "#114046", padding: 6 }} />
             <div>
-              <h3 className="font-semibold text-gray-900">
-                {conversationInfo?.clientId?.name || "Support"}
-              </h3>
+              <h3 className="font-semibold text-gray-900">{STUDIO_NAME}</h3>
+              <p className="text-xs text-gray-500">Your project team</p>
             </div>
           </div>
-          {isTyping && typingUser && (
-            <span className="text-sm text-blue-500 italic">typing...</span>
+          {delivery.typingName && (
+            <span className="text-sm italic text-[#114046]" role="status">{delivery.typingName} is typing…</span>
           )}
         </div>
       </div>
@@ -617,12 +659,16 @@ export default function ChatUI() {
       {/* Messages */}
       <div
         ref={chatContainerRef}
-        className="flex-1 overflow-y-auto bg-gray-50"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-gray-50"
         onScroll={handleScroll}
       >
+        {safetyNotice && <ChatSafetyNotice />}
         {isLoading ? (
           <div className="flex justify-center items-center p-8">
-            <Spin tip="Loading messages..." />
+            {/* antd shows a tip only when Spin wraps content */}
+            <Spin tip="Loading messages...">
+              <div className="w-48 h-16" />
+            </Spin>
           </div>
         ) : (
           <>
@@ -637,11 +683,16 @@ export default function ChatUI() {
               </div>
             )}
             {messages.length === 0 && !isLoading ? (
-              <div className="text-center p-8">No messages yet.</div>
+              <div className="mx-auto max-w-md p-8 text-center" role="status">
+                <p className="m-0 text-base font-semibold text-[#114046]">Start the conversation</p>
+                <p className="mt-1 mb-0 text-sm text-gray-600">
+                  Tell us about your project: what you&apos;d like visualised, your timeline and any questions. The Onyx Renders team replies here.
+                </p>
+              </div>
             ) : (
               messages.map((msg) => {
                 const isMe = msg.senderId === user?._id;
-                const senderName = isMe ? "Me" : (msg.senderInfo?.name || "Unknown");
+                const senderName = isMe ? "Me" : displayName(msg.senderInfo?.name, msg.senderInfo?.role) || "Unknown";
 
                 return (
                   <div
@@ -662,11 +713,11 @@ export default function ChatUI() {
                     >
                       {/* Avatar */}
                       <Avatar
-                        src={isMe ? user?.photoUrl : "https://avatars.githubusercontent.com/u/126343041?v=4"}
+                        src={imageSrc(isMe ? user?.profilePic : msg.senderInfo?.profilePic)}
                         style={{ flexShrink: 0 }}
                         size={32}
                       >
-                        {senderName.charAt(0)}
+                        {initials(isMe ? user?.name : displayName(msg.senderInfo?.name, msg.senderInfo?.role))}
                       </Avatar>
 
                       {/* Message content container */}
@@ -686,6 +737,13 @@ export default function ChatUI() {
                           <span style={{ fontSize: 12, color: "#999" }}>
                             {dayjs(msg.createdAt).format("MMM D, h:mm A")}
                           </span>
+                          {isMe && (
+                            <MessageStatus
+                              state={deliveryState(msg, "client", delivery.readState)}
+                              error={msg.sendError}
+                              onRetry={msg.tempId ? () => delivery.retry(msg.tempId!) : undefined}
+                            />
+                          )}
                         </div>
 
                         {/* Reply context */}
@@ -705,13 +763,15 @@ export default function ChatUI() {
                             <b>
                               {msg.replyTo.senderId === user?._id
                                 ? "Me"
-                                : (msg.replyTo.senderInfo?.name || "Unknown")}
+                                : displayName(msg.replyTo.senderInfo?.name, msg.replyTo.senderInfo?.role)}
                               :
                             </b>{" "}
                             <span>{String(msg.replyTo.content).slice(0, 60)}...</span>
                           </div>
                         )}
 
+                        {/* Compact recipient-only safety flag (5C), just above the message; the message itself is unchanged */}
+                        <MessageSafetyWarning warning={msg.safetyWarning} />
                         {/* Message content */}
                         <div
                           style={{
@@ -758,18 +818,29 @@ export default function ChatUI() {
           shape="circle"
           icon={<ArrowDownOutlined />}
           onClick={() => scrollToBottom(true)}
-          className="absolute bottom-20 right-6 shadow-lg z-10"
+          className="!absolute bottom-24 right-4 shadow-lg z-10"
         />
       )}
 
       {/* File Preview */}
       {renderFilePreview()}
+      {projectFile && <PendingProjectFile file={projectFile} onRemove={() => setProjectFile(null)} />}
+      <ProjectFilePicker
+        conversationId={conversationId}
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onPick={(f) => {
+          setProjectFile(toFileRef(f));
+          clearFilePreview(); // one attachment per message
+          setPickerOpen(false);
+        }}
+      />
 
       {/* Reply preview above input */}
       {replyingTo && (
-        <div className="bg-gray-100 border-t border-gray-300 px-4 py-2 flex justify-between items-center text-sm">
+        <div className="bg-gray-100 border-t border-gray-300 px-4 py-2 flex justify-between items-center gap-2 text-sm shrink-0 min-w-0">
           <div>
-            Replying to <b>{replyingTo.senderId === user?._id ? "Me" : (replyingTo.senderInfo?.name || "Unknown")}</b> –{" "}
+            Replying to <b>{replyingTo.senderId === user?._id ? "Me" : displayName(replyingTo.senderInfo?.name, replyingTo.senderInfo?.role)}</b> –{" "}
             <span className="text-gray-600">{String(replyingTo.content).slice(0, 80)}...</span>
           </div>
           <Button type="link" size="small" onClick={() => setReplyingTo(null)} className="p-0">
@@ -779,30 +850,46 @@ export default function ChatUI() {
       )}
 
       {/* Input */}
-      <div className="bg-white border-t border-gray-300 p-4 flex items-center space-x-2">
+      <div className="bg-white border-t border-gray-300 p-2 sm:p-4 flex items-center gap-2 shrink-0">
         {/* Hidden File Input */}
         <input
           type="file"
           ref={fileInputRef}
           style={{ display: "none" }}
           onChange={handleFileSelect}
-          accept="image/*,.pdf,.txt,.doc,.docx,video/*"
+          accept={CHAT_ATTACHMENT_ACCEPT}
         />
 
-        <Button
-          type="text"
-          icon={<PaperClipOutlined />}
-          className="text-gray-500"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={isUploading}
-        />
-        <Button type="text" icon={<SmileOutlined />} className="text-gray-500" />
+        {/* Disabled (with an explanation) when attachment storage isn't available. The span lets
+            the tooltip show on a disabled button. */}
+        <Tooltip title={attachLabel}>
+          <span>
+            <Button
+              type="text"
+              icon={<PaperClipOutlined />}
+              className="text-gray-500"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading || !attachmentsAvailable}
+              aria-label={attachLabel}
+            />
+          </span>
+        </Tooltip>
+        {/* Share a checked project file (SKP, RVT, DWG, ZIP) */}
+        <Button type="text" icon={<FolderOpenOutlined />} className="text-gray-500" onClick={() => setPickerOpen(true)} disabled={isUploading || !conversationId} aria-label="Share a project file" title="Share a project file" />
+        {/* No emoji picker exists yet: say so rather than offer a button that does nothing. */}
+        <Tooltip title="Emoji picker isn't available yet">
+          <span>
+            <Button type="text" icon={<SmileOutlined />} className="text-gray-500" disabled aria-label="Insert emoji (not available yet)" />
+          </span>
+        </Tooltip>
         <Input
           ref={inputRef}
           value={input}
           onChange={handleInputChange}
           onKeyPress={handleKeyPress}
-          placeholder={filePreview ? "Add a message (optional)" : "Type a message..."}
+          placeholder={filePreview || projectFile ? "Add a message (optional)" : "Type a message..."}
+          aria-label="Message"
+          maxLength={MAX_MESSAGE_LENGTH}
           className="flex-1 rounded-full"
           disabled={!conversationId || isUploading}
         />
@@ -811,8 +898,10 @@ export default function ChatUI() {
           shape="circle"
           icon={<SendOutlined />}
           onClick={sendMessage}
-          disabled={(!input.trim() && !filePreview) || !conversationId || isUploading}
+          disabled={(!input.trim() && !filePreview && !projectFile) || !conversationId || isUploading}
           loading={isUploading}
+          aria-label="Send message"
+          title="Send message"
           className="bg-blue-500"
         />
       </div>

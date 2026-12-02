@@ -59,10 +59,10 @@ export default function LowerFooter() {
             </Link>
 
             <Link
-              href="mailto:info@onyxrenders.com"
+              href="mailto:inquiries@onyxrenders.com"
               className="flex items-center gap-2 mt-3 hover:text-white transition-colors max-lg:justify-center"
             >
-              <Mail className="w-3 shrink-0" /> info@onyxrenders.com
+              <Mail className="w-3 shrink-0" /> inquiries@onyxrenders.com
             </Link>
             <div className="flex items-center gap-2 mt-2 max-lg:justify-center">
               <Phone className="w-3 shrink-0" /> +1 512 325 5121

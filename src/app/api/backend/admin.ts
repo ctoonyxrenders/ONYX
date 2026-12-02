@@ -1,6 +1,7 @@
-import { ApiResponse, UserApiResponse, CreateClientBody, GetAllClientsApiResponse, RegisterClientBody, Invoice, InvoiceResponse, CreateInvoiceBody, EditInvoiceBody, InviteResponse, UpdateAdminBody, ProjectApiResponse, CreateProjectBody, AdminInsightsApiResponse, ProjectContentMessage, InvoiceContentMessage } from "@/types/api";
+import { ApiResponse, UserApiResponse, CreateClientBody, GetAllClientsApiResponse, RegisterClientBody, Invoice, InvoiceResponse, CreateInvoiceBody, EditInvoiceBody, InviteResponse, UpdateAdminBody, ProjectApiResponse, CreateProjectBody, UpdateProjectBody, AdminInsightsApiResponse, ProjectContentMessage, InvoiceContentMessage } from "@/types/api";
 // import { ApiResponse, UserApiResponse, CreateClientBody, GetAllClientsApiResponse, RegisterClientBody, CreateProjectBody, ProjectApiResponse, UpdateAdminBody } from "@/types/api";
 import { apiWrapper } from "./wrapper-api";
+import type { MonthDetail, MonthlyOverview, MonthlySummary } from "@/types/monthlyInsights";
 import api from "./axios";
 
 
@@ -36,13 +37,15 @@ export async function deleteClient(id: string): Promise<ApiResponse<null>> {
     )
 }
 
-export async function inviteClientApi(body: { email: string, day: number }): Promise<ApiResponse<null>> {
+// showToast: false when the caller shows the outcome itself (e.g. inside its modal).
+export async function inviteClientApi(body: { email: string, day: number }, { showToast = true } = {}): Promise<ApiResponse<null>> {
     return apiWrapper<null>(
         async () => {
-            const res = await api.post<ApiResponse<null>>(`${COLLECTION_BASE}/invite-client`, body);
+            // The backend reads the invitation lifetime from `days`.
+            const res = await api.post<ApiResponse<null>>(`${COLLECTION_BASE}/invite-client`, { email: body.email, days: body.day });
             return res.data;
         },
-        { showToast: true }
+        { showToast }
     )
 }
 
@@ -155,7 +158,7 @@ export async function deleteInvite(id: string): Promise<ApiResponse<null>> {
         }
     )
 }
-export async function updateProjectApi(projectId: string, body: CreateProjectBody): Promise<ApiResponse<null>> {
+export async function updateProjectApi(projectId: string, body: UpdateProjectBody): Promise<ApiResponse<null>> {
     return apiWrapper(
         async () => {
             const res = await api.put<ApiResponse<null>>(`${COLLECTION_BASE}/project/${projectId}`, body);
@@ -201,4 +204,14 @@ export async function sendInvoiceMessage(projectId: string, messageContent: Invo
             return res.data
         }
     )
+}
+// Monthly Insights (admin, read-only). Months are UTC calendar months; amounts per currency.
+export async function getMonthlySummaryApi(): Promise<ApiResponse<MonthlySummary>> {
+    return apiWrapper<MonthlySummary>(async () => (await api.get<ApiResponse<MonthlySummary>>(`${COLLECTION_BASE}/analytics/summary`)).data);
+}
+export async function getMonthlyOverviewApi(year: number): Promise<ApiResponse<MonthlyOverview>> {
+    return apiWrapper<MonthlyOverview>(async () => (await api.get<ApiResponse<MonthlyOverview>>(`${COLLECTION_BASE}/analytics/monthly`, { params: { year } })).data);
+}
+export async function getMonthDetailApi(year: number, month: number): Promise<ApiResponse<MonthDetail>> {
+    return apiWrapper<MonthDetail>(async () => (await api.get<ApiResponse<MonthDetail>>(`${COLLECTION_BASE}/analytics/month/${year}/${month}`)).data);
 }

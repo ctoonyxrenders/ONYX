@@ -1,8 +1,12 @@
 'use client';
+import { errorSummary } from "@/lib/safeLog";
+import { currencyOptions, isSupportedCurrency } from "@/lib/currency";
+import { projectStatusOptions } from "@/lib/projectStatus";
 
 import { getAllClientsForProjectsApi } from "@/app/api/backend/admin";
 import { CreateProjectBody } from "@/types/api";
 import { Modal, Form, Input, Select, InputNumber } from "antd";
+import { budgetProblem } from "@/lib/invoiceForm";
 import { useEffect, useState } from "react";
 
 const { Option } = Select;
@@ -56,14 +60,14 @@ const CreateProjectModal = ({
                     ...values,
                     startDate: formatDateToISO(values.startDate)!, // ✅ always required
                     endDate: values.endDate ? formatDateToISO(values.endDate) : null, // ✅ optional
-                    currency: "usd",
+                    currency: values.currency, // one of the 9 Project Brief currencies
                 };
 
                 onCreate(formattedValues);
                 form.resetFields();
             })
             .catch((info) => {
-                console.error("Validation Failed:", info);
+                if (!info?.errorFields) console.error("Project form failed:", errorSummary(info)); // field errors are shown on the form
             });
     };
 
@@ -119,11 +123,9 @@ const CreateProjectModal = ({
                     name="status"
                     label="Status"
                     rules={[{ required: true, message: "Please select status" }]}
+                    initialValue="pending"
                 >
-                    <Select placeholder="Select status">
-                        <Option value="pending">pending</Option>
-                        <Option value="completed">completed</Option>
-                    </Select>
+                    <Select placeholder="Select status" options={projectStatusOptions} />
                 </Form.Item>
 
                 {/* Start Date */}
@@ -163,9 +165,26 @@ const CreateProjectModal = ({
                 <Form.Item
                     name="budget"
                     label="Budget"
-                    rules={[{ required: true, message: "Please enter budget" }]}
+                    // no min on the input: a negative entry is reported, never silently turned into 0
+                        rules={[{ required: true, message: "Please enter budget" }, { validator: (_, v) => { const problem = budgetProblem(v); return problem ? Promise.reject(new Error(problem)) : Promise.resolve(); } }]}
                 >
-                    <InputNumber min={0} placeholder="Enter budget" className="w-full" />
+                    <InputNumber placeholder="Enter budget" className="w-full" />
+                </Form.Item>
+
+                {/* Currency of the budget: the same 9 currencies as the Project Brief form */}
+                <Form.Item
+                    name="currency"
+                    label="Currency"
+                    initialValue="USD"
+                    extra="Use the currency the client chose in their project brief."
+                    rules={[
+                        {
+                            validator: (_, v) =>
+                                isSupportedCurrency(v) ? Promise.resolve() : Promise.reject(new Error("Choose one of the supported currencies.")),
+                        },
+                    ]}
+                >
+                    <Select options={currencyOptions} placeholder="Select currency" />
                 </Form.Item>
             </Form>
         </Modal>

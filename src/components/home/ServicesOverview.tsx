@@ -67,10 +67,8 @@ export default function ServicesOverview() {
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 md:gap-8 mt-12 md:mt-16">
         <p className="text-small text-white/70">Not sure which service fits your project?</p>
-        <Link href="/studio/#scheduleCall">
-          <button className="btn-pill bg-white/10 text-white border border-white/30 hover:bg-white hover:text-black">
-            Request a Proposal
-          </button>
+        <Link href="/request-a-proposal/" className="btn-pill bg-white/10 text-white border border-white/30 hover:bg-white hover:text-black inline-flex items-center justify-center">
+          Request a Proposal
         </Link>
       </div>
     </section>

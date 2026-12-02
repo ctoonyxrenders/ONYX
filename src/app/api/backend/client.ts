@@ -34,7 +34,9 @@ export async function getClientProfile(): Promise<ApiResponse<ClientProfile>> {
 export async function updateClientProfie(body: UpdateRequest): Promise<ApiResponse<ClientProfile>> {
     return apiWrapper<ClientProfile>(
         async () => {
-            const res = await api.put<ApiResponse<ClientProfile>>("/client/profile", body)
+            // The backend stores the phone number as `phoneNo`.
+            const { phone, ...rest } = body;
+            const res = await api.put<ApiResponse<ClientProfile>>("/client/profile", { ...rest, phoneNo: phone })
             return res.data;
         }
     )

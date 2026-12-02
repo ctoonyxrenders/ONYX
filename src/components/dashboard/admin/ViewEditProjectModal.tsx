@@ -1,16 +1,18 @@
 'use client';
+import { errorSummary } from "@/lib/safeLog";
+import { currencyOptions, formatMoney, isSupportedCurrency } from "@/lib/currency";
+import { normaliseProjectStatus, projectStatusLabel, projectStatusOptions } from "@/lib/projectStatus";
 
 import { getAllClientsForProjectsApi, getClientsApi } from "@/app/api/backend/admin";
-import { CreateProject, CreateProjectBody, ProjectApiResponse } from "@/types/api";
+import { CreateProject, ProjectApiResponse, UpdateProjectBody } from "@/types/api";
 import { Modal, Form, Input, Select, InputNumber, Switch, Space, Typography, Divider } from "antd";
+import { budgetProblem } from "@/lib/invoiceForm";
+import { calendarDay, localDayDate } from "@/lib/calendarDate";
 import { EditOutlined, EyeOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
+import ProjectFiles from "@/components/dashboard/shared/ProjectFiles";
 
-const { Option } = Select;
 const { Text, Title } = Typography;
-
-// Currency options
-const currencyOptions = ["$ USD"];
 
 const ViewEditProjectModal = ({
     visible,
@@ -23,7 +25,7 @@ const ViewEditProjectModal = ({
 }: {
     visible: boolean;
     onCancel: () => void;
-    onUpdate: (values: CreateProjectBody) => void;
+    onUpdate: (values: UpdateProjectBody) => void;
     project: ProjectApiResponse | null;
     isEditMode: boolean;
     setIsEditMode: (value: boolean) => void;
@@ -51,24 +53,28 @@ const ViewEditProjectModal = ({
 
     const [form] = Form.useForm();
 
-    // Reset form when project changes
+    // Fill the form when the modal opens (or its project changes while open). Only while open: the
+    // form isn't mounted before the modal's first opening, and the project list also sets `project`
+    // for its Delete dialog — filling an unmounted form made antd warn ("useForm … not connected").
     useEffect(() => {
-        if (project) {
-            const formattedStartDate = project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : '';
-            const formattedEndDate = project.endDate ? new Date(project.endDate).toISOString().split('T')[0] : '';
+        if (project && visible) {
+            const formattedStartDate = calendarDay(project.startDate) ?? '';
+            const formattedEndDate = calendarDay(project.endDate) ?? '';
 
             form.setFieldsValue({
-                client: project.clientId?._id,
                 title: project.title,
                 description: project.description,
-                status: project.status,
+                // Stored value in any casing ("Ongoing" → "ongoing") so the matching option is preselected.
+                status: normaliseProjectStatus(project.status),
                 startDate: formattedStartDate,
                 endDate: formattedEndDate,
                 budget: project.budget,
-                currency: project.currency
+                // Preselect the project's own currency (shown as-is even if it is a legacy code;
+                // saving then requires choosing one of the supported currencies).
+                currency: typeof project.currency === "string" ? project.currency.toUpperCase() : undefined
             });
         }
-    }, [project, form]);
+    }, [project, visible, form]);
 
     // Function to format date to ISO string
     const formatDateToISO = (dateString: string): string => {
@@ -81,14 +87,9 @@ const ViewEditProjectModal = ({
             onCancel();
             return;
         }
-        form.setFieldValue('clientId', project?.clientId?._id)
+        // The client is fixed when the project is created; edits never send it.
         form.validateFields()
             .then(values => {
-                console.log("VALUES", values)
-                values = {
-                    ...values,
-                    currency: "usd"
-                }
                 // Format the dates to ISO string format
                 const formattedValues = {
                     ...values,
@@ -98,7 +99,7 @@ const ViewEditProjectModal = ({
                 onUpdate(formattedValues);
             })
             .catch(info => {
-                console.error("Validation Failed:", info);
+                if (!info?.errorFields) console.error("Project form failed:", errorSummary(info)); // field errors are shown on the form
             });
     };
 
@@ -147,9 +148,8 @@ const ViewEditProjectModal = ({
 
             <Form form={form} layout="vertical" disabled={!isEditMode}>
                 <Form.Item
-                    name="clientId"
                     label="Client"
-                    rules={[{ required: true, message: "Please select a client" }]}
+                    extra={isEditMode ? "A project's client can't be changed." : undefined}
                 >
 
                     <div className="p-2 bg-gray-50 rounded border">
@@ -195,14 +195,10 @@ const ViewEditProjectModal = ({
                 >
                     {!isEditMode ? (
                         <div className="p-2 bg-gray-50 rounded border">
-                            <Text className="capitalize">{project.status}</Text>
+                            <Text>{projectStatusLabel(project.status)}</Text>
                         </div>
                     ) : (
-                        <Select placeholder="Select status">
-                            {/* <Option value="ongoing">Ongoing</Option> */}
-                            <Option value="completed">Completed</Option>
-                            <Option value="pending">Pending</Option>
-                        </Select>
+                        <Select placeholder="Select status" options={projectStatusOptions} />
                     )}
                 </Form.Item>
 
@@ -214,7 +210,7 @@ const ViewEditProjectModal = ({
                     >
                         {!isEditMode ? (
                             <div className="p-2 bg-gray-50 rounded border">
-                                <Text>{new Date(project.startDate).toLocaleDateString()}</Text>
+                                <Text>{localDayDate(project.startDate)?.toLocaleDateString() ?? "N/A"}</Text>
                             </div>
                         ) : (
                             <Input type="date" />
@@ -240,7 +236,7 @@ const ViewEditProjectModal = ({
                     >
                         {!isEditMode ? (
                             <div className="p-2 bg-gray-50 rounded border">
-                                <Text>{new Date(project.endDate).toLocaleDateString()}</Text>
+                                <Text>{localDayDate(project.endDate)?.toLocaleDateString() ?? "N/A"}</Text>
                             </div>
                         ) : (
                             <Input type="date" />
@@ -252,26 +248,39 @@ const ViewEditProjectModal = ({
                     <Form.Item
                         name="budget"
                         label="Budget"
-                        rules={[{ required: true, message: "Please enter budget" }]}
+                        // no min on the input: a negative entry is reported, never silently turned into 0
+                        rules={[{ required: true, message: "Please enter budget" }, { validator: (_, v) => { const problem = budgetProblem(v); return problem ? Promise.reject(new Error(problem)) : Promise.resolve(); } }]}
                     >
                         {!isEditMode ? (
                             <div className="p-2 bg-gray-50 rounded border">
-                                <Text strong>{project.currency} {project.budget?.toLocaleString()}</Text>
+                                <Text strong>{formatMoney(project.budget, project.currency, { withCode: true })}</Text>
                             </div>
                         ) : (
-                            <InputNumber min={0} placeholder="Enter budget" className="w-full" />
+                            <InputNumber placeholder="Enter budget" className="w-full" />
                         )}
                     </Form.Item>
 
                     <Form.Item
                         name="currency"
                         label="Currency"
-                        rules={[{ required: true, message: "Please select currency" }]}
+                        rules={
+                            isEditMode
+                                ? [
+                                      {
+                                          validator: (_, v) =>
+                                              isSupportedCurrency(v) ? Promise.resolve() : Promise.reject(new Error("Choose one of the supported currencies.")),
+                                      },
+                                  ]
+                                : []
+                        }
                     >
-                        <div className="p-2 bg-gray-50 rounded border">
-                            <Text>{project.currency}</Text>
-                        </div>
-
+                        {!isEditMode ? (
+                            <div className="p-2 bg-gray-50 rounded border">
+                                <Text>{project.currency || "—"}</Text>
+                            </div>
+                        ) : (
+                            <Select options={currencyOptions} placeholder="Select currency" />
+                        )}
                     </Form.Item>
                 </div>
 
@@ -297,6 +306,8 @@ const ViewEditProjectModal = ({
                     </>
                 )}
             </Form>
+            {/* Large project files (upload / download / status), outside the edit form */}
+            <ProjectFiles projectId={project._id} />
         </Modal>
     );
 };

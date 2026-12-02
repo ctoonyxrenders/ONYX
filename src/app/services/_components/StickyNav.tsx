@@ -10,7 +10,7 @@ import Link from "next/link";
 import { SMALL } from "@/components/shared/typography";
 import { sectionLabel, sectionNumber, type ServiceSectionId } from "./sections";
 
-const PROPOSAL_HREF = "/studio/#scheduleCall";
+const PROPOSAL_HREF = "/request-a-proposal/";
 
 export default function StickyNav({ sections }: { sections: ServiceSectionId[] }) {
   return (

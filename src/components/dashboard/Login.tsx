@@ -1,30 +1,39 @@
 "use client";
+import { emailRules } from "@/lib/emailRules";
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Button, Form, Input, Alert, Typography, message, Spin } from "antd";
-import { MailOutlined, LockOutlined } from "@ant-design/icons";
+import { App, Button, Form, Input, Alert, Typography, Spin } from "antd";
+import { MailOutlined, LockOutlined, SafetyOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { loginThunk } from "@/app/store/slices/authSlice";
 import type { AppDispatch, RootState } from "@/app/store/store";
 import { forgetPassword } from "@/app/api/backend/auth";
+import { homeFor, safeClientNext } from "@/lib/dashboardRoutes";
 
 const { Text, Title } = Typography;
 
-export const LoginForm = ({ role }: { role: "admin" | "client" }) => {
+// `next`: where a client goes after signing in (e.g. "Let's Talk" → their messages); only safe
+// client dashboard paths are honoured, and only for a client account.
+export const LoginForm = ({ role, next }: { role: "admin" | "client"; next?: string | null }) => {
+  const { message } = App.useApp(); // themed messages (static message.* can't read context)
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
 
-  const { loading, error, isAuthenticated } = useSelector(
+  const { loading, error, isAuthenticated, user } = useSelector(
     (state: RootState) => state.auth
   );
 
   const [showForgot, setShowForgot] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  // Phase 7D: the admin's second step (shown only after the server asks for it).
+  const [needCode, setNeedCode] = useState(false);
 
-  const onLogin = (values: { email: string; password: string }) => {
-    dispatch(loginThunk({ ...values, role }));
+  const onLogin = async (values: { email: string; password: string; code?: string }) => {
+    const code = needCode && values.code ? values.code.trim() : undefined;
+    const outcome = await dispatch(loginThunk({ email: values.email, password: values.password, role, ...(code ? { code } : {}) }));
+    if (outcome === "code") setNeedCode(true);
   };
 
   const onForgotPassword = async (values: { email: string }) => {
@@ -39,12 +48,14 @@ export const LoginForm = ({ role }: { role: "admin" | "client" }) => {
     }
   };
 
+  // Go to the dashboard of the role the server verified, never the one in the URL.
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && user) {
       setIsRedirecting(true);
-      router.push(`/dashboard/${role}`);
+      const target = user.role === "client" ? safeClientNext(next) : null;
+      router.replace(target ?? homeFor(user.role));
     }
-  }, [isAuthenticated, role, router]);
+  }, [isAuthenticated, user, router, next]);
 
   // Show loading spinner while redirecting
   if (isRedirecting || (isAuthenticated && !error)) {
@@ -76,10 +87,7 @@ export const LoginForm = ({ role }: { role: "admin" | "client" }) => {
           <Form.Item
             name="email"
             label="Email"
-            rules={[
-              { required: true, message: "Please input your email" },
-              { type: "email", message: "Please enter a valid email!" },
-            ]}
+            rules={emailRules("Please input your email")}
           >
             <Input
               prefix={<MailOutlined className="text-primary" />}
@@ -97,6 +105,24 @@ export const LoginForm = ({ role }: { role: "admin" | "client" }) => {
               placeholder="********"
             />
           </Form.Item>
+
+          {needCode && (
+            <Form.Item
+              name="code"
+              label="Authenticator code"
+              extra="Enter the 6-digit code from your authenticator app, or one of your recovery codes."
+              rules={[{ required: true, message: "Please enter the code" }]}
+            >
+              <Input
+                prefix={<SafetyOutlined className="text-primary" />}
+                placeholder="123456"
+                inputMode="text"
+                autoComplete="one-time-code"
+                maxLength={20}
+                autoFocus
+              />
+            </Form.Item>
+          )}
 
           <Form.Item>
             <Text
@@ -125,10 +151,7 @@ export const LoginForm = ({ role }: { role: "admin" | "client" }) => {
           <Form.Item
             name="email"
             label="Email"
-            rules={[
-              { required: true, message: "Please input your email" },
-              { type: "email", message: "Please enter a valid email!" },
-            ]}
+            rules={emailRules("Please input your email")}
           >
             <Input
               prefix={<MailOutlined className="text-primary" />}

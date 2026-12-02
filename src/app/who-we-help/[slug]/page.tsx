@@ -9,19 +9,16 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
-import { navItems } from "@/components/shared/nav/navigation";
+import { audiences } from "@/components/shared/nav/navigation";
 import { getWhoWeHelpContent } from "../_content";
 import WhoWeHelpPage from "../_components/WhoWeHelpPage";
 import ServiceBanner from "../../services/ServiceBanner";
 
 /** navigation.ts is the source of truth for which audience routes exist. */
-const NAV_AUDIENCES = navItems
-  .flatMap((item) => (item.menu === "cards" ? item.cards : []))
-  .filter((card) => card.href.startsWith("/who-we-help/"))
-  .map((card) => ({
-    slug: card.href.replace("/who-we-help/", ""),
-    label: card.label,
-  }));
+const NAV_AUDIENCES = audiences.map((card) => ({
+  slug: card.href.replace("/who-we-help/", ""),
+  label: card.label,
+}));
 
 function getNavAudience(slug: string) {
   return NAV_AUDIENCES.find((audience) => audience.slug === slug) ?? null;

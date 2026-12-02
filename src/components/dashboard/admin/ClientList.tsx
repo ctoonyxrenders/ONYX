@@ -1,4 +1,8 @@
 "use client";
+import { emailRules } from "@/lib/emailRules";
+import { errorSummary } from "@/lib/safeLog";
+import { imageSrc, initials } from "@/lib/avatar";
+import { confirmPasswordRules, newPasswordRules, PASSWORD_HELP } from "@/lib/passwordPolicy";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -16,6 +20,7 @@ import {
   Spin,
   Descriptions,
   Divider,
+  Alert,
 } from "antd";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -28,6 +33,7 @@ import {
 } from "@ant-design/icons";
 import Upload from "antd/es/upload/Upload";
 import toast from "react-hot-toast";
+import { inviteDaysProblem } from "@/lib/inviteRules";
 import { UserApiResponse, GetAllClientsApiResponse } from "@/types/api";
 import {
   createClientApi,
@@ -35,7 +41,6 @@ import {
   getClientsApi,
   inviteClientApi,
 } from "@/app/api/backend/admin";
-import { lab } from "d3";
 import { getConversationApi } from "@/app/api/backend/chat";
 import { useRouter } from "next/navigation";
 const ClientList = () => {
@@ -53,6 +58,8 @@ const ClientList = () => {
   });
   const [formAdd] = Form.useForm();
   const [formInvite] = Form.useForm();
+  // Why the last invitation failed; shown inside the modal, which stays open with what was typed.
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const [creatingClient, setCreatingClient] = useState(false);
 
   // 🔹 pagination states
@@ -77,7 +84,7 @@ const ClientList = () => {
         toast.error(res.message || "Failed to fetch clients");
       }
     } catch (err) {
-      console.error(err);
+      console.error("Error fetching clients:", errorSummary(err));
       toast.error("Error fetching clients");
     } finally {
       setLoading((prev) => ({ ...prev, fetchLoading: false }));
@@ -160,7 +167,9 @@ const ClientList = () => {
       key: "client",
       render: (_: unknown, record: UserApiResponse) => (
         <Space wrap>
-          <Avatar shape="square" size={50} src={record.profilePic} />
+          <Avatar shape="square" size={50} src={imageSrc(record.profilePic)}>
+            {initials(record.name)}
+          </Avatar>
           <span className="break-words text-xs sm:text-sm md:text-base">
             {record.name}
           </span>
@@ -193,7 +202,9 @@ const ClientList = () => {
       key: "company",
       render: (_: unknown, record: UserApiResponse) => (
         <Space wrap>
-          <Avatar shape="square" size={50} src={record.companyLogo} />
+          <Avatar shape="square" size={50} src={imageSrc(record.companyLogo)}>
+            {initials(record.companyName)}
+          </Avatar>
           <span className="break-words text-xs sm:text-sm md:text-base">
             {record.companyName}
           </span>
@@ -215,9 +226,11 @@ const ClientList = () => {
     {
       title: "Action",
       key: "action",
+      fixed: "right" as const, // reachable on phones/tablets while the rest scrolls sideways
+      width: 72,
       render: (_: any, record: any) => (
         <Dropdown menu={dropdownMenu(record)} trigger={["click"]}>
-          <Button icon={<MoreOutlined />} />
+          <Button icon={<MoreOutlined />} aria-label={`Actions for ${record?.name || "client"}`} title="Actions" />
         </Dropdown>
       ),
     },
@@ -239,7 +252,7 @@ const ClientList = () => {
             formAdd.resetFields();
           }
         } catch (error) {
-          console.error(error);
+          console.error("Error creating client:", errorSummary(error));
         } finally {
           setCreatingClient(false); // stop loader
         }
@@ -249,28 +262,34 @@ const ClientList = () => {
       });
   };
 
-  const handleInviteClientSubmit = () => {
+  // On failure (e.g. the email could not be sent) the modal stays open, keeps the address and
+  // validity, and shows the server's reason; it only closes once the invitation was sent.
+  const handleInviteClientSubmit = async () => {
+    let values: { email: string; days: number };
+    try {
+      values = await formInvite.validateFields();
+    } catch {
+      return; // the fields show what's wrong
+    }
+    setInviteError(null);
     setLoading((prev) => ({ ...prev, inviteLoading: true }));
-    formInvite
-      .validateFields()
-      .then(async (values) => {
-
-        const payload = {
-          email: values.email,
-          day: values.days,
-        };
-
-        const res = await inviteClientApi(payload);
-        if (res.success) {
-          setLoading((prev) => ({ ...prev, inviteLoading: false }));
-          formInvite.resetFields();
-        }
+    try {
+      const res = await inviteClientApi({ email: values.email, day: values.days }, { showToast: false });
+      if (res.success) {
+        toast.success(`Invitation sent to ${values.email}`);
+        formInvite.resetFields();
         setInviteClientModalVisible(false);
-        setLoading((prev) => ({ ...prev, inviteLoading: false }));
-      })
-      .catch((info) => {
-        setLoading((prev) => ({ ...prev, inviteLoading: false }));
-      });
+      } else {
+        setInviteError(res.message || "The invitation could not be sent. Please try again.");
+      }
+    } finally {
+      setLoading((prev) => ({ ...prev, inviteLoading: false }));
+    }
+  };
+
+  const closeInviteModal = () => {
+    setInviteClientModalVisible(false);
+    setInviteError(null);
   };
 
   const handleDeleteClient = async () => {
@@ -379,9 +398,11 @@ const ClientList = () => {
               <Avatar
                 shape="square"
                 size={120}
-                src={viewClientModalVisible.client.profilePic}
+                src={imageSrc(viewClientModalVisible.client.profilePic)}
                 className="shadow-md"
-              />
+              >
+                {initials(viewClientModalVisible.client.name)}
+              </Avatar>
               <div>
                 <h3 className="font-bold text-xl">
                   {viewClientModalVisible.client.name}
@@ -413,8 +434,10 @@ const ClientList = () => {
                 <Avatar
                   shape="square"
                   size={80}
-                  src={viewClientModalVisible.client.companyLogo}
-                />
+                  src={imageSrc(viewClientModalVisible.client.companyLogo)}
+                >
+                  {initials(viewClientModalVisible.client.companyName)}
+                </Avatar>
               </Descriptions.Item>
               <Descriptions.Item label="Address">
                 <span className="break-words">
@@ -473,10 +496,7 @@ const ClientList = () => {
           <Form.Item
             label="Email"
             name="email"
-            rules={[
-              { required: true, message: "Please enter client email" },
-              { type: "email", message: "Invalid email format" },
-            ]}
+            rules={emailRules("Please enter client email")}
           >
             <Input />
           </Form.Item>
@@ -484,12 +504,21 @@ const ClientList = () => {
           <Form.Item
             label="Password"
             name="password"
-            rules={[
-              { required: true, message: "Please enter a password" },
-              { min: 6, message: "Password must be at least 6 characters" },
-            ]}
+            rules={newPasswordRules}
+            extra={PASSWORD_HELP}
+            hasFeedback
           >
-            <Input.Password />
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+
+          <Form.Item
+            label="Confirm Password"
+            name="confirmPassword"
+            dependencies={["password"]}
+            rules={confirmPasswordRules("password")}
+            hasFeedback
+          >
+            <Input.Password autoComplete="new-password" />
           </Form.Item>
 
           {/* Client Picture Upload */}
@@ -554,20 +583,20 @@ const ClientList = () => {
       <Modal
         title="Invite Client"
         open={inviteClientModalVisible}
-        onCancel={() => setInviteClientModalVisible(false)}
+        onCancel={closeInviteModal}
         onOk={handleInviteClientSubmit}
         okText="Send Invite"
         confirmLoading={loading.inviteLoading} // ✅ Loader shown on OK button
         style={{ maxWidth: "90vw" }}
       >
-        <Form form={formInvite} layout="vertical">
+        {inviteError && (
+          <Alert type="error" showIcon role="alert" className="mb-4" message="Invitation not sent" description={inviteError} />
+        )}
+        <Form form={formInvite} layout="vertical" disabled={loading.inviteLoading}>
           <Form.Item
             label="Client Email"
             name="email"
-            rules={[
-              { required: true, message: "Please enter client email" },
-              { type: "email", message: "Invalid email format" },
-            ]}
+            rules={emailRules("Please enter client email")}
           >
             <Input />
           </Form.Item>
@@ -578,13 +607,15 @@ const ClientList = () => {
             rules={[
               { required: true, message: "Please enter validity period" },
               {
-                type: "number",
-                message: "Invalid number format",
-                transform: (value) => (value ? Number(value) : value), // ensures validation
+                validator: (_, value) => {
+                  const problem = inviteDaysProblem(value);
+                  return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+                },
               },
             ]}
           >
-            <InputNumber min={1} style={{ width: "100%" }} />
+            {/* no min/max: an out-of-range number is reported, never silently changed */}
+            <InputNumber style={{ width: "100%" }} placeholder="1–365" />
           </Form.Item>
         </Form>
       </Modal>

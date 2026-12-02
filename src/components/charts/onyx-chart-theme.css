@@ -1,0 +1,77 @@
+/* Onyx Renders theme for the Bklit UI charts (src/components/charts).
+   Everything here is SCOPED to .onyx-chart — never :root — so nothing outside a chart changes.
+   Colours follow the dashboard's Ant Design theme (src/app/providers.tsx): brand #114046,
+   text #374151, muted text #6b7280, corner radius 12px. Tooltips and axes are portalled into
+   the chart's own container, so they inherit these values too. */
+.onyx-chart {
+  /* Base tokens the charts expect (shadcn would define these globally; here they are local). */
+  --foreground: #374151;
+  --muted-foreground: #6b7280;
+  --popover: #ffffff;
+  --popover-foreground: #374151;
+  --radius-xl: 12px;
+
+  /* Series palette: brand teal first, then brand-compatible accents. */
+  --chart-1: #114046;
+  --chart-2: #2a9d8f;
+  --chart-3: #e9a23b;
+  --chart-4: #7d7d7d;
+  --chart-5: #0e3035;
+  --chart-positive: #10b981;
+  --chart-negative: #ef4444;
+
+  --chart-background: #ffffff;
+  --chart-foreground: #374151;
+  --chart-foreground-muted: #6b7280;
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: #114046;
+  --chart-grid: #e5e7eb;
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: var(--popover);
+  --chart-tooltip-foreground: var(--popover-foreground);
+  --chart-tooltip-muted: var(--muted-foreground);
+  --chart-marker-background: #f9fafb;
+  --chart-marker-border: #d1d5db;
+  --chart-marker-foreground: #374151;
+  --chart-label: #6b7280;
+  --chart-scale-mix: #ffffff;
+  --chart-scale-01: #e5e7eb;
+  --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
+  --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
+  --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
+  --chart-scale-05: var(--chart-1);
+  --chart-scale-pattern-color: #ffffff;
+  --chart-indicator-color: #114046;
+  --chart-indicator-secondary-color: #e5e7eb;
+  --chart-marker-badge-background: #114046;
+  --chart-marker-badge-foreground: #ffffff;
+  --chart-segment-background: rgb(17 64 70 / 0.06);
+  --chart-segment-line: rgb(17 64 70 / 0.25);
+
+  /* Tailwind v4 theme aliases used by the registry (kept local). */
+  --color-chart-line-primary: var(--chart-line-primary);
+  --color-chart-line-secondary: var(--chart-line-secondary);
+  --color-chart-brush-border: var(--chart-brush-border);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-scale-02: var(--chart-scale-02);
+  --color-chart-scale-03: var(--chart-scale-03);
+  --color-chart-scale-04: var(--chart-scale-04);
+  --color-chart-scale-05: var(--chart-scale-05);
+}
+
+/* Tailwind v3 equivalents of the few Tailwind v4-only classes the chart files use
+   (v3 generates nothing for them). Also scoped, so the class names mean nothing elsewhere. */
+.onyx-chart .bg-chart-tooltip-background { background-color: var(--chart-tooltip-background); }
+.onyx-chart .text-chart-tooltip-foreground { color: var(--chart-tooltip-foreground); }
+.onyx-chart .text-chart-tooltip-muted { color: var(--chart-tooltip-muted); }
+.onyx-chart .text-chart-label { color: var(--chart-label); }
+.onyx-chart .shadow-lg\/5 { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05); }
+.onyx-chart .not-dark\:bg-clip-padding { background-clip: padding-box; } /* the site has no dark mode */
+
+/* Brand-match the hover date badge (Bklit hard-codes near-black zinc-900) — inside charts only.
+   Text stays white even when the computer is in dark mode (Tailwind v3 applies its dark: classes
+   from the OS setting, which would otherwise turn this text dark). */
+.onyx-chart .bg-zinc-900 { background-color: var(--chart-indicator-color); color: #ffffff; }

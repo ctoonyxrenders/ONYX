@@ -18,7 +18,6 @@ import {
   Banner,
   SplitReveal,
   WhoWeHelp,
-  OurVision,
   WhyItMatters,
   ServicesOverview,
   CaseStudies,
@@ -31,7 +30,7 @@ import { StickyBannerWithCoveringContent } from "@/components/home/StickyBannerW
 import { FooterCTA } from "@/components/shared";
 import { FeedbackVideo } from "@/components/shared/Video";
 import HomeSEO from "@/components/seo/HomeSEO";
-import LogoMarquee from "@/components/home/LogoMarquee"
+import LogoMarquee from "@/components/home/LogoMarquee";
 
 export default function page() {
   return (
@@ -59,12 +58,10 @@ export default function page() {
         <SplitReveal />
         <LogoMarquee />
         <WhoWeHelp />
-        {/* <OurVision /> */}
-      
         <WhyItMatters />
         <ServicesOverview />
         <CaseStudies />
-         <Statistics />
+        <Statistics />
         <WhyUs />
         <OurWorkFlow />
         <ClientReviews />

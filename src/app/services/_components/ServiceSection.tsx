@@ -6,7 +6,7 @@
 // width of every other page. The scroll margin stops a menu jump from hiding
 // the heading under the fixed header.
 
-import { HEADING, SMALL } from "@/components/shared/typography";
+import { HEADING, LABEL } from "@/components/shared/typography";
 import Lines from "@/components/shared/Lines";
 import { sectionLabel, type ServiceSectionId } from "./sections";
 
@@ -36,7 +36,7 @@ export default function ServiceSection({
       className={`section scroll-mt-[var(--header-h)] ${NAV_COLUMN}`}
     >
       <div>
-        <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary`}>
+        <p className={LABEL}>
           {number} — {sectionLabel(id)}
         </p>
 

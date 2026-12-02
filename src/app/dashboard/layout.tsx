@@ -15,6 +15,16 @@ function InitAuth({ children }: { children: React.ReactNode }) {
         dispatch(fetchUser());
     }, [dispatch]);
 
+    // A page restored from the browser's back/forward cache would show a frozen snapshot,
+    // possibly after logout. Reload it so the session is checked again.
+    useEffect(() => {
+        const onPageShow = (e: PageTransitionEvent) => {
+            if (e.persisted) window.location.reload();
+        };
+        window.addEventListener("pageshow", onPageShow);
+        return () => window.removeEventListener("pageshow", onPageShow);
+    }, []);
+
     return (
         <>
             <GlobalLoadingOverlay />

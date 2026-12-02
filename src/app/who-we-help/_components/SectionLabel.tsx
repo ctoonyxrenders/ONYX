@@ -2,11 +2,11 @@
 //
 // The small uppercase marker above each section heading, e.g. "THE PROBLEM".
 
-import { SMALL } from "@/components/shared/typography";
+import { LABEL } from "@/components/shared/typography";
 
 export default function SectionLabel({ label }: { label: string }) {
   return (
-    <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary`}>
+    <p className={LABEL}>
       {label}
     </p>
   );

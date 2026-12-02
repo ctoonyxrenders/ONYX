@@ -33,15 +33,10 @@ type DashboardLayoutProps = {
 
 
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, role }) => {
-  const onClick = (e: any) => {
-    console.log("Clicked menu item:", e);
-  };
-
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Sider width={256} style={{ background: "#fff" }}>
         <Menu
-          onClick={onClick}
           defaultSelectedKeys={["1"]}
           defaultOpenKeys={["sub1"]}
           mode="inline"

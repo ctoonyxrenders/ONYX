@@ -226,3 +226,45 @@
     background-color: var(--color-subtle);
   }
 }
+
+/* =========================================================================
+   Dashboard chat: fits the visible screen
+   --app-vh is the visible viewport height (set by useVisibleViewportHeight; it follows the
+   mobile address bar and on-screen keyboard). The panel fills it below the 64px dashboard
+   header, the message list scrolls inside, and the input stays at the bottom.
+   ========================================================================= */
+@layer components {
+  .dashboard-chat {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    height: calc(100vh - 64px); /* oldest browsers */
+    height: calc(100dvh - 64px);
+    height: calc(var(--app-vh, 100dvh) - 64px);
+  }
+
+  /* While a chat page is open the page itself does not scroll. */
+  html.viewport-locked,
+  html.viewport-locked body {
+    height: var(--app-vh, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+/* Client dashboard sidebar: visible keyboard focus on the brand-teal background. */
+@layer components {
+  .dash-sider a:focus-visible,
+  .dash-sider button:focus-visible,
+  .dash-sider .ant-menu-item:focus-visible {
+    outline: 2px solid #bac3c8;
+    outline-offset: -2px;
+    border-radius: 10px;
+  }
+  .dash-sider .ant-menu-dark .ant-menu-item-selected .anticon,
+  .dash-sider .ant-menu-dark .ant-menu-item-selected a {
+    color: #114046;
+  }
+}
+

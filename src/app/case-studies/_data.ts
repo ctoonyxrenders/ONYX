@@ -17,6 +17,9 @@ export async function getCaseStudies(): Promise<CaseStudyCard[]> {
 
 /** One case study, or null for an unknown slug. */
 export async function getCaseStudy(slug: string): Promise<CaseStudy | null> {
+  const study = await fetchCaseStudy(slug, serviceLabel);
+  if (study) return study;
+  // Not in Sanity: show a sample only while Sanity has no case studies at all.
   const studies = await fetchCaseStudies(serviceLabel);
-  return studies.length ? fetchCaseStudy(slug, serviceLabel) : placeholderStudy(slug);
+  return studies.length ? null : placeholderStudy(slug);
 }

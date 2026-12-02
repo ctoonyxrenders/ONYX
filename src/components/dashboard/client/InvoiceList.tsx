@@ -1,4 +1,7 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
+import { PaymentStateTag } from "@/components/dashboard/shared/PaymentStateTag";
+import { MessageSafetyWarning } from "@/components/dashboard/shared/ChatSafety";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -10,6 +13,7 @@ import {
   Space,
   Dropdown,
   Descriptions,
+  Grid,
 } from "antd";
 import {
   EllipsisOutlined,
@@ -17,7 +21,9 @@ import {
   DownloadOutlined,
   DollarCircleOutlined,
 } from "@ant-design/icons";
-import { NumericFormat } from "react-number-format";
+import { formatMoney, isSupportedCurrency } from "@/lib/currency";
+import { localDayDate } from "@/lib/calendarDate"; // calendar days: the same day in every time zone
+import type { MenuProps } from "antd";
 import { ColumnsType } from "antd/es/table";
 import {
   getInvoices,
@@ -26,12 +32,19 @@ import {
 } from "@/app/api/backend/client";
 import { PaymentRequestData } from "@/types/api";
 import { Invoice } from "@/types/api";
+import toast from "react-hot-toast";
+import { downloadInvoicePdf } from "@/lib/invoiceDownload";
 
 const InvoiceList = () => {
   const [list, setList] = useState<Invoice[]>([]);
   const [selectedRow, setSelectedRow] = useState<Invoice>();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
+  // Phones (<576px): compact table, details stacked label-over-value. Tablets (<992px, e.g. 768px):
+  // details in one column. Wider: the original two-column layout.
+  const screens = Grid.useBreakpoint();
+  const narrow = screens.sm === false;
+  const wide = screens.lg === true;
 
   useEffect(() => {
     const fetchData = async () => {
@@ -48,10 +61,10 @@ const InvoiceList = () => {
           }
           setList(invoices);
         } else {
-          console.error("Failed to fetch invoices:", res);
+          console.error("Failed to fetch invoices:", res?.message);
         }
       } catch (error) {
-        console.error("Error fetching invoices:", error);
+        console.error("Error fetching invoices:", errorSummary(error));
       }
     };
 
@@ -79,16 +92,23 @@ const InvoiceList = () => {
     setIsModalVisible(true);
     setSelectedRow(record);
   };
-  // Utility function
-  const formatInvoiceNumber = (index: number) => {
-    return `INV-${String(index + 1).padStart(3, "0")}`;
+  // The permanent number stored on the invoice; never derived from list position.
+  const invoiceNumberOf = (record: Invoice) => record.invoiceNumber || "—";
+
+  // PDF made by the server from this client's own invoice.
+  const handleDownload = async (record: Invoice) => {
+    const id = toast.loading("Preparing your invoice…");
+    const r = await downloadInvoicePdf("client", record);
+    if (r.ok) toast.success(`Downloaded ${r.fileName}`, { id });
+    else toast.error(r.message, { id });
   };
 
   const handlePayment = async (record: Invoice) => {
     try {
+      // The server charges the amount and currency stored on the invoice; these are informational.
       const payload: PaymentRequestData = {
-        amount: record?.amount || 1000,
-        projectName: record?.projectId?.title || "Test Project",
+        amount: record.amount,
+        projectName: record.projectId?.title || "",
         id: record._id,
       };
       const res = await makePayment(payload);
@@ -96,10 +116,12 @@ const InvoiceList = () => {
       if (res?.success) {
         window.location.href = res.data?.url || "/";
       } else {
-        console.error("Payment initiation failed:", res);
+        console.error("Payment initiation failed:", res?.message);
+        // P3: tell the client why (e.g. "Too many payment attempts…", or the invoice is already paid)
+        toast.error(res?.message || "Couldn't start the payment. Please try again.");
       }
     } catch (error) {
-      console.error("Error during payment initiation:", error);
+      console.error("Error during payment initiation:", errorSummary(error));
     }
   };
 
@@ -107,8 +129,8 @@ const InvoiceList = () => {
     {
       title: "Invoice #",
       dataIndex: "invoiceNumber",
-      render: (_: Invoice, record: Invoice, index: number) => (
-        <span>{`INV-${String(index + 1).padStart(3, "0")}`}</span>
+      render: (_: string, record: Invoice) => (
+        <span className="whitespace-nowrap">{invoiceNumberOf(record)}</span>
       ),
     },
 
@@ -116,25 +138,27 @@ const InvoiceList = () => {
       title: "Project Title",
       dataIndex: "projectTitle",
       render: (_: Invoice, record: Invoice) => {
-        return <span>{record.projectId?.title || "N/A"}</span>;
+        // Phones and tablets: one line, truncated (full title on hover and in View Details) so the
+        // amount stays in view.
+        const title = record.projectId?.title || "N/A";
+        return wide ? (
+          <span>{title}</span>
+        ) : (
+          <span className={`block truncate ${narrow ? "max-w-[140px]" : "max-w-[240px]"}`} title={title}>{title}</span>
+        );
       },
     },
     {
       title: "Amount",
       dataIndex: "amount",
-      render: (amount: number) => (
-        <NumericFormat
-          displayType="text"
-          value={amount.toFixed(2)}
-          prefix="$"
-          thousandSeparator
-        />
+      render: (amount: number, record: Invoice) => (
+        <span className="whitespace-nowrap">{formatMoney(amount, record.currency)}</span>
       ),
     },
     {
       title: "Status",
       dataIndex: "status",
-      render: (status: string) => {
+      render: (status: string, row: Invoice) => {
         const baseClass =
           "capitalize min-w-[110px] text-center rounded-full px-4 py-1.5 text-sm font-medium flex items-center justify-center border shadow-sm";
 
@@ -173,19 +197,26 @@ const InvoiceList = () => {
             break;
         }
 
-        return <Badge {...badgeProps} />;
+        return (
+          <div className="flex flex-col items-start">
+            <Badge {...badgeProps} />
+            <PaymentStateTag invoice={row} />
+          </div>
+        );
       },
     },
 
     {
       title: "Actions",
       dataIndex: "actions",
+      fixed: "right", // stays visible while the table scrolls sideways on small screens
+      width: 80,
       render: (_: any, record: Invoice) => {
-        const menuItems = [
+        const menuItems: NonNullable<MenuProps["items"]> = [
           {
             key: "view",
             label: (
-              <span onClick={() => viewDetails(record)}>
+              <span>
                 <EyeOutlined /> View Details
               </span>
             ),
@@ -201,20 +232,38 @@ const InvoiceList = () => {
         ];
 
         // Add Make Payment only if status is not "paid"
+        // Online payment only in one of the supported currencies (the server refuses others too).
         if (record.status !== "paid") {
+          const payable = isSupportedCurrency(String(record.currency || "").toUpperCase());
           menuItems.push({
             key: "payment",
-            label: (
-              <span onClick={() => handlePayment(record)}>
+            disabled: !payable,
+            label: payable ? (
+              <span>
                 <DollarCircleOutlined /> Make Payment
+              </span>
+            ) : (
+              <span>
+                <DollarCircleOutlined /> Online payment not available — please contact us
               </span>
             ),
           });
         }
 
         return (
-          <Dropdown menu={{ items: menuItems }} trigger={["click"]}>
-            <Button icon={<EllipsisOutlined />} title="Actions" />
+          // Actions run from the whole menu row (easy to tap on phones), not just its text.
+          <Dropdown
+            menu={{
+              items: menuItems,
+              onClick: ({ key }) => {
+                if (key === "view") viewDetails(record);
+                if (key === "payment") handlePayment(record); // disabled items never fire
+                if (key === "download") handleDownload(record);
+              },
+            }}
+            trigger={["click"]}
+          >
+            <Button icon={<EllipsisOutlined />} title="Actions" aria-label="Invoice actions" />
           </Dropdown>
         );
       },
@@ -223,7 +272,14 @@ const InvoiceList = () => {
 
   return (
     <>
-      <Table columns={columns} dataSource={list} rowKey="_id" />
+      <Table
+        columns={columns}
+        dataSource={list}
+        rowKey="_id"
+        scroll={{ x: "max-content" }}
+        size={narrow ? "small" : "middle"}
+        pagination={{ responsive: true, showSizeChanger: false, size: narrow ? "small" : "default" }}
+      />
 
       <Modal
         title={
@@ -241,38 +297,33 @@ const InvoiceList = () => {
           </Button>,
         ]}
         width={800}
+        centered={narrow}
       >
         {selectedRow && (
-          <div className="p-4">
+          <div className={narrow ? "p-0" : "p-4"}>
             <Descriptions
               bordered
-              column={2}
-              size="middle"
+              column={wide ? 2 : 1}
+              layout={narrow ? "vertical" : "horizontal"}
+              size={narrow ? "small" : "middle"}
               styles={{
-                label: { fontWeight: 600, width: "180px" },
-                content: { background: "#fafafa" },
+                label: { fontWeight: 600, ...(narrow ? {} : { width: wide ? "180px" : "140px" }) },
+                content: { background: "#fafafa", overflowWrap: "anywhere" },
               }}
             >
-              <Descriptions.Item label="Invoice Number" span={2}>
+              <Descriptions.Item label="Invoice Number" span={wide ? 2 : 1}>
                 <span className="text-lg font-semibold">
-                  {formatInvoiceNumber(
-                    list.findIndex((inv) => inv._id === selectedRow._id)
-                  )}
+                  {invoiceNumberOf(selectedRow)}
                 </span>
               </Descriptions.Item>
 
-              <Descriptions.Item label="Project Title" span={2}>
+              <Descriptions.Item label="Project Title" span={wide ? 2 : 1}>
                 {selectedRow.projectId?.title || "N/A"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Amount">
                 <span className="text-green-600 font-bold text-lg">
-                  <NumericFormat
-                    value={selectedRow.amount.toFixed(2)}
-                    displayType="text"
-                    prefix="$"
-                    thousandSeparator
-                  />
+                  {formatMoney(selectedRow.amount, selectedRow.currency, { withCode: true })}
                 </span>
               </Descriptions.Item>
 
@@ -281,14 +332,15 @@ const InvoiceList = () => {
               </Descriptions.Item>
 
               <Descriptions.Item label="Issue Date">
-                {new Date(selectedRow.issueDate).toLocaleDateString()}
+                {localDayDate(selectedRow.issueDate)?.toLocaleDateString() ?? "—"}
               </Descriptions.Item>
 
               <Descriptions.Item label="Due Date">
-                {new Date(selectedRow.dueDate).toLocaleDateString()}
+                {localDayDate(selectedRow.dueDate)?.toLocaleDateString() ?? "—"}
               </Descriptions.Item>
 
-              <Descriptions.Item label="Description" span={2}>
+              <Descriptions.Item label="Description" span={wide ? 2 : 1}>
+                <MessageSafetyWarning warning={selectedRow.safetyWarning} />
                 {selectedRow.description || (
                   <span style={{ color: "#999", fontStyle: "italic" }}>
                     No description provided

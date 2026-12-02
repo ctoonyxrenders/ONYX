@@ -13,10 +13,8 @@ const Careers = () => {
             <span>We hire architects, then</span>
             <span>teach them to render</span>
           </h2>
-          <Link href="/career/#openpositions">
-            <button className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] transition-colors text-xs lg:text-sm xl:text-base min-w-[210px]">
-              See open roles
-            </button>
+          <Link href="/career/#openpositions" className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] transition-colors text-xs lg:text-sm xl:text-base min-w-[210px] inline-flex items-center justify-center">
+            See open roles
           </Link>
         </div>
         <p className="text-xs md:text-sm lg:text-base lg:w-2/3">

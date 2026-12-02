@@ -1,4 +1,5 @@
 "use client";
+import { errorSummary } from "@/lib/safeLog";
 
 import React, { useEffect, useState } from "react";
 import {
@@ -24,6 +25,7 @@ import { RegisterClientBody } from "@/types/api";
 import { registerClientApi } from "@/app/api/backend/admin";
 import toast from "react-hot-toast";
 import { getInviteEmail } from "@/app/api/backend/auth";
+import { confirmPasswordRules, newPasswordRules, PASSWORD_HELP } from "@/lib/passwordPolicy";
 
 const { Title } = Typography;
 
@@ -40,7 +42,6 @@ const RegisterClientPage: React.FC = () => {
         const fetchEmailFromToken = async () => {
             try {
                 setEmailLoading(true);
-                console.log("TOKEN", token)
                 const res = await getInviteEmail(token as string);
                 if (res.success && res.data?.email) {
                     setEmail(res.data.email);
@@ -74,13 +75,12 @@ const RegisterClientPage: React.FC = () => {
             };
 
             const res = await registerClientApi(payload);
+            // registerClientApi already shows the server's message (e.g. a password rule) once.
             if (res.success) {
                 router.push("/dashboard/login");
-            } else {
-                toast.error(res.message || "Registration failed.");
             }
         } catch (error: any) {
-            console.error("Registration Error:", error);
+            console.error("Registration Error:", errorSummary(error));
             toast.error("Something went wrong.");
         } finally {
             setLoading(false);
@@ -142,9 +142,21 @@ const RegisterClientPage: React.FC = () => {
                         <Form.Item
                             name="password"
                             label="Password"
-                            rules={[{ required: true, message: "Please enter a password" }]}
+                            rules={newPasswordRules}
+                            extra={PASSWORD_HELP}
+                            hasFeedback
                         >
-                            <Input.Password prefix={<LockOutlined />} placeholder="********" />
+                            <Input.Password prefix={<LockOutlined />} placeholder="Choose a password" autoComplete="new-password" />
+                        </Form.Item>
+
+                        <Form.Item
+                            name="confirmPassword"
+                            label="Confirm Password"
+                            dependencies={["password"]}
+                            rules={confirmPasswordRules("password")}
+                            hasFeedback
+                        >
+                            <Input.Password prefix={<LockOutlined />} placeholder="Repeat the password" autoComplete="new-password" />
                         </Form.Item>
 
                         {/* Client Picture Upload */}

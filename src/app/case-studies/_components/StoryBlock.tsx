@@ -8,15 +8,13 @@
 // service and Who We Help pages. Only running paragraphs are capped at a
 // comfortable line length (PROSE), as on the service pages.
 
-import { HEADING, BODY, SMALL } from "@/components/shared/typography";
+import { HEADING, BODY, SMALL, LABEL } from "@/components/shared/typography";
 import type { CaseStudyBlock } from "@/lib/sanity";
-import StatsRow from "@/app/services/_components/StatsRow";
+import StatsRow from "@/components/shared/StatsRow";
 import StoryFigure from "./StoryFigure";
 
 /** Line-length cap for running text and column-width images. */
 export const PROSE = "max-w-4xl";
-
-const LABEL = `${SMALL} uppercase tracking-[0.25em] text-secondary`;
 
 export default function StoryBlock({ block }: { block: CaseStudyBlock }) {
   if (block.type === "imageRow") {

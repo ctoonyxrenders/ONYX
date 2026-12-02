@@ -88,15 +88,11 @@ export default function WhyUs() {
         </div>
 
         <div className="flex flex-wrap gap-4 md:gap-6 shrink-0">
-          <Link href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
-            <button className="btn-pill border border-[#114046]  hover:bg-[#114046] hover:text-white">
-              Chat on WhatsApp
-            </button>
+          <Link href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="btn-pill border border-[#114046] hover:bg-[#114046] hover:text-white inline-flex items-center justify-center">
+            Chat on WhatsApp
           </Link>
-          <Link href="/studio/#scheduleCall">
-            <button className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035]">
-              Request a Proposal
-            </button>
+          <Link href="/request-a-proposal/" className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] inline-flex items-center justify-center">
+            Request a Proposal
           </Link>
         </div>
       </div>

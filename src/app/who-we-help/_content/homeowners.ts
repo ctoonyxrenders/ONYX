@@ -21,7 +21,7 @@ const homeowners: WhoWeHelpContent = {
       src: "/home/who we help/homeowner.webp",
       alt: "Rendering of a family home",
     },
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "See relevant work", href: "/gallery" },
     note: "4 quick questions. Scoped proposal within 24 hours.",
   },
@@ -179,7 +179,7 @@ const homeowners: WhoWeHelpContent = {
   cta: {
     heading: ["Building, extending or renovating?", "Send your plans."],
     body: "Send drawings, a sketch or just the brief. You will have a scoped proposal, with price and timeline, within 24 hours.",
-    primaryCta: { label: "Request a Proposal", href: "/studio/#scheduleCall" },
+    primaryCta: { label: "Request a Proposal", href: "/request-a-proposal/" },
     secondaryCta: { label: "Book a Call", href: "/studio/#scheduleCall" },
   },
 };

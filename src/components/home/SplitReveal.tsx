@@ -57,15 +57,11 @@ export default function SplitReveal() {
           </p>
 
           <div className="flex flex-wrap gap-4 md:gap-6 mt-8 md:mt-10">
-            <Link href="/studio/#scheduleCall">
-              <button className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035]">
-                Request a proposal
-              </button>
+            <Link href="/request-a-proposal/" className="btn-pill bg-[#114046] text-white border border-[#114046] hover:bg-[#0e3035] inline-flex items-center justify-center">
+              Request a proposal
             </Link>
-            <Link href="/gallery">
-              <button className="btn-pill border border-[#114046]  hover:bg-[#114046] hover:text-white">
-                Explore our Work
-              </button>
+            <Link href="/gallery" className="btn-pill border border-[#114046] hover:bg-[#114046] hover:text-white inline-flex items-center justify-center">
+              Explore our Work
             </Link>
           </div>
 

@@ -8,9 +8,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { HEADING, BODY, SMALL } from "@/components/shared/typography";
+import { HEADING, BODY, SMALL, LABEL } from "@/components/shared/typography";
 import type { CaseStudy } from "@/lib/sanity";
-import ArrowLink from "@/app/services/_components/ArrowLink";
+import ArrowLink from "@/components/shared/ArrowLink";
 import { audienceLabel, serviceLabel } from "../_lib";
 import { PROSE } from "./StoryBlock";
 
@@ -23,7 +23,7 @@ export default function ServicesUsed({
 
   return (
     <section>
-      <p className={`${SMALL} uppercase tracking-[0.25em] text-secondary`}>Services used</p>
+      <p className={LABEL}>Services used</p>
       {servicesUsed.heading && (
         <h2 className={`${HEADING} leading-tight mt-4 md:mt-6`}>{servicesUsed.heading}</h2>
       )}

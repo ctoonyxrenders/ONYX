@@ -21,12 +21,16 @@ async function OurTeam() {
         <p className="text-xs md:text-sm lg:text-base text-[#999999] uppercase tracking-widest mb-6 md:mb-8">
           THE STUDIO
         </p>
-        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-6 md:gap-8 mb-10 md:mb-14">
-          <h2 className="heading lg:w-1/2 flex flex-col gap-2 md:gap-4">
-            <span>The people who will actually</span>
-            <span> be on your project</span>
+        {/* The heading keeps exactly these two lines on every device: each
+            line never wraps, and on phones the size scales with the screen
+            width (6vw) so the longer line still fits. It sits beside the
+            paragraph only from xl, where both fit on one row. */}
+        <div className="flex flex-col xl:flex-row xl:justify-between xl:items-start gap-6 md:gap-8 mb-10 md:mb-14">
+          <h2 className="heading text-[6vw] md:text-5xl xl:shrink-0 flex flex-col gap-2 md:gap-4">
+            <span className="whitespace-nowrap">The people who will</span>
+            <span className="whitespace-nowrap">actually be on your project</span>
           </h2>
-          <p className="text-xs md:text-sm lg:text-base lg:w-1/3">
+          <p className="text-xs md:text-sm lg:text-base xl:w-1/3">
             You work with the same team from brief to delivery, led by a single point of contact.
           </p>
         </div>
